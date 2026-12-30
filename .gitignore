@@ -1,0 +1,100 @@
+# Secrets and credentials
+platforms/settings/settings_secret.yml
+.environment-state.json
+platforms/setup/rook-ceph-env.sh
+platforms/setup/rook-reviewed/
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+id_ed25519
+id_rsa
+argocd-deploy-key*
+argo.key
+argo
+argo.pub
+*.bak
+*.secret
+*secret*.tmp
+rclone.conf
+.config/rclone/
+sealed-secrets*.key
+sealed-secrets*.pem
+tls.key
+
+# Kubernetes local state
+kubeconfig
+*.kubeconfig
+.kube/
+
+# Ansible local state
+*.retry
+.ansible/
+fact_cache/
+platforms/setup/logs/
+
+# Java, Maven, Gradle, and Minecraft plugin artifacts
+target/
+build/
+*.class
+*.jar
+.gradle/
+
+# Backup and restore artifacts
+*.tgz
+*.tar.gz
+*.zip
+pre-restore-*
+restore-staging/
+restore-work/
+*.sha256
+*.checksum
+backup-report*
+restore-report*
+
+# Python
+*.pyc
+__pycache__/
+.pytest_cache/
+
+# Logs
+*.log
+logs/
+
+# Editor and tool local state
+/.vscode/
+/.claude/
+/.github/java-upgrade/
+/.tmp-actionlint/
+
+# OS local files
+.DS_Store
+Thumbs.db
+platforms/settings/versions_rollback.yml.previous
+
+# Rollout local inputs and credentials
+settings_input.yml
+*password*.txt
+*token*.txt
+id_git_rsa
+known_hosts*
+/.github/modernize/
+
+# Private rollout artifacts (never publish)
+**/settings_secret.yml
+*.dpapi
+vm-config.json
+vm-generated/
+*password*.hash
+
+# 設定の途中版と退避も公開対象から外す。
+*settings*.yml*
+*settings*.yaml*
+*settings*.bak
+*settings*.old
+*settings*.previous
+*settings*.tmp
+*settings*.backup
+!/platforms/settings/settings_secret_template.yml

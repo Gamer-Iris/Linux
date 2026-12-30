@@ -1,0 +1,20 @@
+{
+  "starlit-lake": {
+    "file": "starlit-lake.webp",
+    "width": 1920,
+    "height": 1080,
+    "desktop": "50% 50%",
+    "mobile": "50% 50%",
+    "bytes": 124756,
+    "sha256": "5146bffefb1c14236691f08af8fd9b4ca3579594a429eec3599d19a7b7b4f83c"
+  },
+  "flame-warrior": {
+    "file": "flame-warrior.webp",
+    "width": 1024,
+    "height": 1024,
+    "desktop": "50% 20%",
+    "mobile": "52% 15%",
+    "bytes": 205604,
+    "sha256": "c1070a0df772c9a96c76bc7449f3d876bc6390614c38307988dac1158247d40c"
+  }
+}

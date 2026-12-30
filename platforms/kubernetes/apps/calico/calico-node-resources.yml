@@ -1,0 +1,39 @@
+######################################################################################################################################################
+# ファイル   : calico-node-resources.yml
+#
+# ----------------------------------------------------------------------------------------------------------------------------------------------------
+# 【修正履歴】
+# V-001      : 2027/01/09                 Gamer-Iris   新規作成
+#
+######################################################################################################################################################
+# 固定した上流マニフェストの名前に合わせて戦略的マージパッチを適用する。
+spec:
+  template:
+    spec:
+      containers:
+        - name: calico-node
+          resources:
+            requests:
+              cpu: 250m
+              memory: 256Mi
+      initContainers:
+        - name: upgrade-ipam
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+        - name: cni-plugins
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+        - name: install-cni
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+        - name: ebpf-bootstrap
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi

@@ -1,0 +1,57 @@
+######################################################################################################################################################
+# ファイル   : main.yml
+#
+# ----------------------------------------------------------------------------------------------------------------------------------------------------
+# 【修正履歴】
+# V-001      : 2027/01/09                 Gamer-Iris   新規作成
+#
+######################################################################################################################################################
+# 定期更新と検査はoperations完了後にubuntu-101のtimerへ登録する。
+- name: 物理サーバーの旧cronを先に止めて実行中ジョブを確認する
+  ansible.builtin.command: python3 /var/lib/linux-setup-baseline/runtime.py quiesce-cron
+  when: inventory_hostname in (groups['proxmox'] | default([]))
+  changed_when: false
+- name: cron サービスを有効化して起動する
+  ansible.builtin.service:
+    name: cron
+    state: started
+    enabled: true
+- name: 競合する旧更新と旧検査のcronを取り除く
+  ansible.builtin.shell: |
+    (crontab -l -u "{{ ansible_user }}" 2>/dev/null || true) \
+      | grep -v -E '#Ansible: (PATH|update|minecraft_cron1|minecraft_cron2|kubernetes_cron_and_update|kubernetes_cron)$' \
+      | grep -v 'platforms/scripts/update\.sh' \
+      | grep -v '/minecraft_cron1\.sh' \
+      | grep -v '/minecraft_cron2\.sh' \
+      | grep -v '/kubernetes_cron\.sh' \
+      | grep -v '^PATH=/bin/bash:/usr/local/sbin:/usr/bin:/bin:/usr/local/bin$' \
+      | crontab -u "{{ ansible_user }}" -
+  args:
+    executable: /bin/bash
+  changed_when: false
+- name: crontab に PATH を設定する
+  ansible.builtin.cron:
+    user: "{{ ansible_user }}"
+    name: PATH
+    env: true
+    value: "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+- name: 競合する旧logrotate設定を取り除く
+  ansible.builtin.file:
+    path: /etc/logrotate.d/logrotate
+    state: absent
+- name: control_plane 用 logrotate 設定を配置する
+  when: inventory_hostname in groups['control_plane']
+  ansible.builtin.template:
+    src: logrotate_control_plane.j2
+    dest: /etc/logrotate.d/linux-platforms
+    owner: root
+    group: root
+    mode: "0644"
+- name: workers と物理サーバー用 logrotate 設定を配置する
+  when: inventory_hostname not in groups['control_plane']
+  ansible.builtin.template:
+    src: logrotate_workers.j2
+    dest: /etc/logrotate.d/linux-platforms
+    owner: root
+    group: root
+    mode: "0644"

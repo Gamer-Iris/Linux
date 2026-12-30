@@ -1,0 +1,148 @@
+######################################################################################################################################################
+# ファイル   : navidrome-deployment.yml
+#
+# ----------------------------------------------------------------------------------------------------------------------------------------------------
+# 【修正履歴】
+# V-001      : 2027/01/09                 Gamer-Iris   新規作成
+#
+######################################################################################################################################################
+# Navidrome Deployment 設定
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: navidrome
+  namespace: navidrome
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: navidrome
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: navidrome
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: navidrome
+          image: deluan/navidrome@sha256:3df0fca81d2b81d3ccff31ab654dff091f87925aaf88ff1724fc4a6baed2e04f
+          imagePullPolicy: Always
+          securityContext:
+            runAsUser: 1000
+            runAsGroup: 1000
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          ports:
+            - containerPort: 4533
+              name: navidrome
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+              ephemeral-storage: 128Mi
+            limits:
+              cpu: "2"
+              memory: 2Gi
+              ephemeral-storage: 1Gi
+          env:
+            - name: ND_AUTHREQUESTLIMIT
+              value: "5"
+            - name: ND_AUTHWINDOWLENGTH
+              value: "10m"
+            - name: ND_ENABLESHARING
+              value: "false"
+            - name: ND_AUTOCREATEUSERS
+              value: "false"
+            - name: ND_EXTAUTH_USERHEADER
+              value: ""
+            - name: ND_EXTAUTH_TRUSTEDSOURCES
+              value: "127.0.0.1/32,::1/128"
+            - name: ND_CLIENTIPHEADER
+              value: "X-Linux-Client-IP"
+            - name: ND_PLUGINS_ENABLED
+              value: "false"
+            - name: ND_ENABLELOGREDACTING
+              value: "true"
+            - name: ND_SCANSCHEDULE
+              value: "1h"
+            - name: ND_LOGLEVEL
+              value: "info"
+            - name: ND_BASEURL
+              value: ""
+          volumeMounts:
+            - name: navidrome-data-volumes
+              mountPath: /data
+            - name: navidrome-music-volumes
+              mountPath: /music
+              readOnly: true
+        - name: public-entry
+          image: nginx:1.30.9-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
+          imagePullPolicy: Always
+          command: [nginx, -g, "daemon off;"]
+          securityContext:
+            runAsUser: 101
+            runAsGroup: 101
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
+              ephemeral-storage: 64Mi
+            limits:
+              cpu: 500m
+              memory: 128Mi
+              ephemeral-storage: 256Mi
+          volumeMounts:
+            - name: public-entry
+              mountPath: /etc/nginx/nginx.conf
+              subPath: nginx.conf
+              readOnly: true
+            - name: entry-tmp
+              mountPath: /tmp
+      volumes:
+        - name: public-entry
+          configMap:
+            name: public-entry
+        - name: entry-tmp
+          emptyDir:
+            sizeLimit: 256Mi
+        - name: navidrome-data-volumes
+          persistentVolumeClaim:
+            claimName: navidrome-data-pvc
+        - name: navidrome-music-volumes
+          persistentVolumeClaim:
+            claimName: navidrome-music-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: navidrome-service
+  namespace: navidrome
+spec:
+  selector:
+    app: navidrome
+  ports:
+    - name: management
+      protocol: TCP
+      port: 4533
+      targetPort: 8081
+    - name: cloudflare
+      protocol: TCP
+      port: 8082
+      targetPort: 8082
+  type: LoadBalancer
+  externalTrafficPolicy: Local
+  loadBalancerIP: "192.168.11.80"

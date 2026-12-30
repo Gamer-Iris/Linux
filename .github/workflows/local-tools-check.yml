@@ -1,0 +1,43 @@
+######################################################################################################################################################
+# ファイル   : local-tools-check.yml
+#
+# ----------------------------------------------------------------------------------------------------------------------------------------------------
+# 【修正履歴】
+# V-001      : 2027/01/09                 Gamer-Iris   新規作成
+#
+######################################################################################################################################################
+# ローカルCLIの最新版を検知し、自動更新せず承認済みの版をsetup.sh upgradeで反映する。
+# --fail-on-outdatedは使わず、CIを止めずにSummaryへ状態を記録する。
+name: Local Tools Check
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "platforms/setup/tools/**"
+      - ".github/workflows/local-tools-check.yml"
+      - "README.md"
+      - "docs/**"
+      - "platforms/setup/validate/validate_readme.sh"
+  pull_request:
+    paths:
+      - "platforms/setup/tools/**"
+      - ".github/workflows/local-tools-check.yml"
+      - "README.md"
+      - "docs/**"
+      - "platforms/setup/validate/validate_readme.sh"
+permissions:
+  contents: read
+jobs:
+  check:
+    name: Check GitHub Releases local tools
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Check local tool versions
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bash platforms/setup/tools/check-local-tools.sh
+      - name: Check manual updater syntax
+        run: bash -n platforms/setup/tools/update-local-tools.sh

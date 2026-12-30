@@ -1,0 +1,480 @@
+######################################################################################################################################################
+# ファイル   : minecraft-deployment.yml
+#
+# ----------------------------------------------------------------------------------------------------------------------------------------------------
+# 【修正履歴】
+# V-001      : 2027/01/09                 Gamer-Iris   新規作成
+#
+######################################################################################################################################################
+# Minecraft server Deployment 設定
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: minecraft-server1
+  namespace: minecraft
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: minecraft-server1
+  template:
+    metadata:
+      labels:
+        app: minecraft-server1
+    spec:
+      automountServiceAccountToken: false
+      priorityClassName: linux-minecraft-paper
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  app: minecraft-server2
+              topologyKey: kubernetes.io/hostname
+      terminationGracePeriodSeconds: 120
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+      volumes:
+        - name: verified-server-jar
+          emptyDir:
+            sizeLimit: 256Mi
+        - name: bluemap-public
+          configMap:
+            name: bluemap-public
+        - name: entry-tmp
+          emptyDir:
+            sizeLimit: 256Mi
+        - name: minecraft-server1-volumes
+          persistentVolumeClaim:
+            claimName: minecraft-server1-pvc
+      initContainers:
+        - name: verify-server-jar
+          image: itzg/minecraft-server@sha256:4f89881b79a977bd64c1eb1a432bdd709a6218c024c4d89a1c9251018bab948e
+          command:
+            - /bin/sh
+            - -c
+            - |
+              set -eu
+              umask 077
+              test ! -L /verified/server.jar
+              test ! -L /verified/server.jar.part
+              curl --fail --silent --show-error --location --retry 3 --proto '=https' --proto-redir '=https' --output /verified/server.jar.part "$JAR_URL"
+              printf '%s  %s\n' "$JAR_SHA256" /verified/server.jar.part | sha256sum -c - >/dev/null
+              mv /verified/server.jar.part /verified/server.jar
+          securityContext:
+            runAsUser: 1000
+            runAsGroup: 1000
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+              ephemeral-storage: 256Mi
+            limits:
+              cpu: '1'
+              memory: 128Mi
+              ephemeral-storage: 512Mi
+          env:
+            - name: JAR_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: minecraft-jar-lock
+                  key: paper-url
+            - name: JAR_SHA256
+              valueFrom:
+                configMapKeyRef:
+                  name: minecraft-jar-lock
+                  key: paper-sha256
+          volumeMounts:
+            - name: verified-server-jar
+              mountPath: /verified
+      containers:
+        - name: minecraft-server1
+          image: itzg/minecraft-server@sha256:4f89881b79a977bd64c1eb1a432bdd709a6218c024c4d89a1c9251018bab948e
+          imagePullPolicy: Always
+          securityContext:
+            runAsUser: 1000
+            runAsGroup: 1000
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          env:
+            - name: PAPER_CUSTOM_JAR
+              value: /verified/server.jar
+            - name: TYPE
+              value: PAPER
+            - name: EULA
+              value: "TRUE"
+            - name: PAPER_BUILD
+              value: "278"
+            - name: VERSION
+              value: "26.3"
+            - name: DIFFICULTY
+              value: "hard"
+            - name: ENFORCE_SECURE_PROFILE
+              value: "FALSE"
+            - name: MAX_PLAYERS
+              value: "10"
+            - name: MAX_TICK_TIME
+              value: "-1"
+            - name: MODE
+              value: "survival"
+            - name: MOTD
+              value: "MC-Kuvernetes-1"
+            - name: ONLINE_MODE
+              value: "FALSE"
+            - name: ENABLE_WHITELIST
+              value: "TRUE"
+            - name: SPAWN_PROTECTION
+              value: "0"
+            - name: SERVER_NAME
+              value: "minecraft.server1.com"
+            - name: TZ
+              value: "Asia/Tokyo"
+            - name: MEMORY
+              value: "8G"
+            - name: ENABLE_RCON
+              value: "true"
+            - name: RCON_PORT
+              value: "25575"
+            - name: RCON_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: minecraft-secret
+                  key: RCON_PASSWORD_SERVER1
+            - name: MINECRAFT_DB_URL
+              valueFrom:
+                secretKeyRef:
+                  name: minecraft-secret
+                  key: MINECRAFT_DB_URL1
+            - name: MINECRAFT_DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: minecraft-secret
+                  key: MINECRAFT_DB_USERNAME1
+            - name: MINECRAFT_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: minecraft-secret
+                  key: MINECRAFT_DB_PASSWORD1
+          resources:
+            requests:
+              cpu: "1"
+              memory: "10Gi"
+              ephemeral-storage: 1Gi
+            limits:
+              memory: "12Gi"
+              cpu: "4"
+              ephemeral-storage: 4Gi
+          volumeMounts:
+            - name: verified-server-jar
+              mountPath: /verified
+              readOnly: true
+            - name: minecraft-server1-volumes
+              mountPath: /data
+        - name: bluemap-public
+          image: nginx:1.30.9-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
+          imagePullPolicy: Always
+          command:
+            - nginx
+            - -g
+            - daemon off;
+          securityContext:
+            runAsUser: 101
+            runAsGroup: 101
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
+              ephemeral-storage: 64Mi
+            limits:
+              cpu: 500m
+              memory: 128Mi
+              ephemeral-storage: 256Mi
+          volumeMounts:
+            - name: bluemap-public
+              mountPath: /etc/nginx/nginx.conf
+              subPath: nginx.conf
+              readOnly: true
+            - name: entry-tmp
+              mountPath: /tmp
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: minecraft-server2
+  namespace: minecraft
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: minecraft-server2
+  template:
+    metadata:
+      labels:
+        app: minecraft-server2
+    spec:
+      automountServiceAccountToken: false
+      priorityClassName: linux-minecraft-paper
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  app: minecraft-server1
+              topologyKey: kubernetes.io/hostname
+      terminationGracePeriodSeconds: 120
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+      volumes:
+        - name: verified-server-jar
+          emptyDir:
+            sizeLimit: 256Mi
+        - name: bluemap-public
+          configMap:
+            name: bluemap-public
+        - name: entry-tmp
+          emptyDir:
+            sizeLimit: 256Mi
+        - name: minecraft-server2-volumes
+          persistentVolumeClaim:
+            claimName: minecraft-server2-pvc
+      initContainers:
+        - name: verify-server-jar
+          image: itzg/minecraft-server@sha256:4f89881b79a977bd64c1eb1a432bdd709a6218c024c4d89a1c9251018bab948e
+          command:
+            - /bin/sh
+            - -c
+            - |
+              set -eu
+              umask 077
+              test ! -L /verified/server.jar
+              test ! -L /verified/server.jar.part
+              curl --fail --silent --show-error --location --retry 3 --proto '=https' --proto-redir '=https' --output /verified/server.jar.part "$JAR_URL"
+              printf '%s  %s\n' "$JAR_SHA256" /verified/server.jar.part | sha256sum -c - >/dev/null
+              mv /verified/server.jar.part /verified/server.jar
+          securityContext:
+            runAsUser: 1000
+            runAsGroup: 1000
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+              ephemeral-storage: 256Mi
+            limits:
+              cpu: '1'
+              memory: 128Mi
+              ephemeral-storage: 512Mi
+          env:
+            - name: JAR_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: minecraft-jar-lock
+                  key: paper-url
+            - name: JAR_SHA256
+              valueFrom:
+                configMapKeyRef:
+                  name: minecraft-jar-lock
+                  key: paper-sha256
+          volumeMounts:
+            - name: verified-server-jar
+              mountPath: /verified
+      containers:
+        - name: minecraft-server2
+          image: itzg/minecraft-server@sha256:4f89881b79a977bd64c1eb1a432bdd709a6218c024c4d89a1c9251018bab948e
+          imagePullPolicy: Always
+          securityContext:
+            runAsUser: 1000
+            runAsGroup: 1000
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          env:
+            - name: PAPER_CUSTOM_JAR
+              value: /verified/server.jar
+            - name: TYPE
+              value: PAPER
+            - name: EULA
+              value: "TRUE"
+            - name: PAPER_BUILD
+              value: "278"
+            - name: VERSION
+              value: "26.3"
+            - name: DIFFICULTY
+              value: "hard"
+            - name: ENFORCE_SECURE_PROFILE
+              value: "FALSE"
+            - name: MAX_PLAYERS
+              value: "10"
+            - name: MAX_TICK_TIME
+              value: "-1"
+            - name: MODE
+              value: "survival"
+            - name: MOTD
+              value: "MC-Kuvernetes-2"
+            - name: ONLINE_MODE
+              value: "FALSE"
+            - name: ENABLE_WHITELIST
+              value: "TRUE"
+            - name: SPAWN_PROTECTION
+              value: "0"
+            - name: SERVER_NAME
+              value: "minecraft.server2.com"
+            - name: TZ
+              value: "Asia/Tokyo"
+            - name: MEMORY
+              value: "8G"
+            - name: ENABLE_RCON
+              value: "true"
+            - name: RCON_PORT
+              value: "25575"
+            - name: RCON_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: minecraft-secret
+                  key: RCON_PASSWORD_SERVER2
+            - name: MINECRAFT_DB_URL
+              valueFrom:
+                secretKeyRef:
+                  name: minecraft-secret
+                  key: MINECRAFT_DB_URL2
+            - name: MINECRAFT_DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: minecraft-secret
+                  key: MINECRAFT_DB_USERNAME2
+            - name: MINECRAFT_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: minecraft-secret
+                  key: MINECRAFT_DB_PASSWORD2
+          resources:
+            requests:
+              cpu: "1"
+              memory: "10Gi"
+              ephemeral-storage: 1Gi
+            limits:
+              memory: "12Gi"
+              cpu: "4"
+              ephemeral-storage: 4Gi
+          volumeMounts:
+            - name: verified-server-jar
+              mountPath: /verified
+              readOnly: true
+            - name: minecraft-server2-volumes
+              mountPath: /data
+        - name: bluemap-public
+          image: nginx:1.30.9-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
+          imagePullPolicy: Always
+          command:
+            - nginx
+            - -g
+            - daemon off;
+          securityContext:
+            runAsUser: 101
+            runAsGroup: 101
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
+              ephemeral-storage: 64Mi
+            limits:
+              cpu: 500m
+              memory: 128Mi
+              ephemeral-storage: 256Mi
+          volumeMounts:
+            - name: bluemap-public
+              mountPath: /etc/nginx/nginx.conf
+              subPath: nginx.conf
+              readOnly: true
+            - name: entry-tmp
+              mountPath: /tmp
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: minecraft-server1
+  namespace: minecraft
+  labels:
+    app: minecraft-server1
+spec:
+  type: LoadBalancer
+  externalTrafficPolicy: Local
+  loadBalancerIP: "192.168.11.78"
+  ports:
+    - name: bluemap-port
+      port: 8100
+      protocol: TCP
+      targetPort: 8100
+    - name: minecraft-port
+      port: 25565
+      protocol: TCP
+      targetPort: 25565
+    - name: minecraft-rcon
+      port: 25575
+      protocol: TCP
+      targetPort: 25575
+  selector:
+    app: minecraft-server1
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: minecraft-server2
+  namespace: minecraft
+  labels:
+    app: minecraft-server2
+spec:
+  type: LoadBalancer
+  externalTrafficPolicy: Local
+  loadBalancerIP: "192.168.11.79"
+  ports:
+    - name: bluemap-port
+      port: 8100
+      protocol: TCP
+      targetPort: 8100
+    - name: minecraft-port
+      port: 25565
+      protocol: TCP
+      targetPort: 25565
+    - name: minecraft-rcon
+      port: 25575
+      protocol: TCP
+      targetPort: 25575
+  selector:
+    app: minecraft-server2

@@ -1,0 +1,61 @@
+######################################################################################################################################################
+# ファイル   : minecraft-maintenance-pod.yml
+#
+# ----------------------------------------------------------------------------------------------------------------------------------------------------
+# 【修正履歴】
+# V-001      : 2027/01/09                 Gamer-Iris   新規作成
+#
+######################################################################################################################################################
+# 手動作業専用。Minecraft停止・PVC参照Pod不在を確認してからcreateする。
+apiVersion: v1
+kind: Pod
+metadata:
+  name: minecraft-pvc-emergency-maintenance
+  namespace: minecraft
+  labels:
+    app: minecraft-pvc-emergency-maintenance
+    maintenance.gamer-iris.com/type: pvc-emergency
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  securityContext:
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: maintenance
+      image: ubuntu@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09
+      imagePullPolicy: Always
+      command: [/bin/sh, -ec, "sleep infinity"]
+      resources:
+        requests:
+          cpu: 50m
+          memory: 128Mi
+        limits:
+          cpu: 500m
+          memory: 512Mi
+      securityContext:
+        runAsUser: 0
+        runAsGroup: 0
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+      volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+        - name: proxy
+          mountPath: /mnt/cephfs/minecraft-proxy
+        - name: server1
+          mountPath: /mnt/cephfs/minecraft-server1
+        - name: server2
+          mountPath: /mnt/cephfs/minecraft-server2
+  volumes:
+    - name: tmp
+      emptyDir: {}
+    - name: proxy
+      persistentVolumeClaim:
+        claimName: minecraft-proxy-pvc
+    - name: server1
+      persistentVolumeClaim:
+        claimName: minecraft-server1-pvc
+    - name: server2
+      persistentVolumeClaim:
+        claimName: minecraft-server2-pvc

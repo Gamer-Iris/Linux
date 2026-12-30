@@ -1,0 +1,78 @@
+######################################################################################################################################################
+# ファイル   : argocd-alerts.yml
+#
+# ----------------------------------------------------------------------------------------------------------------------------------------------------
+# 【修正履歴】
+# V-001      : 2027/01/09                 Gamer-Iris   新規作成
+#
+######################################################################################################################################################
+# Argo CD Applicationの同期失敗とDegradedを検知するPrometheusRule。
+#
+# kube-prometheus-stackでArgo CDの指標を収集する。
+# argocd-metrics Serviceが8082番で公開する。
+#
+# 未設定ならmonitoring/values.ymlにadditionalScrapeConfigsを追加する。
+# またはArgo CDのPodMonitorかServiceMonitorを追加する。
+#
+# Alertmanagerのdiscord-alertmanager-config.ymlで通知先を定める。
+# discord-criticalはseverity: criticalをDiscordへ転送する。
+#
+# severity: warningのOutOfSyncはdiscord-warningが転送する。
+# 24時間ごとに再通知する。
+#
+# argocd_app_infoは常に1のgaugeで、ラベルを絞って状態を判定する。
+# 対象はname、namespace、project、sync_status、health_statusなど。
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: argocd-alerts
+  namespace: monitoring
+  labels:
+    app: kube-prometheus-stack
+    release: monitoring
+spec:
+  groups:
+    - name: argocd.sync
+      interval: 60s
+      rules:
+        - alert: ArgoCDAppOutOfSync
+          expr: |
+            argocd_app_info{sync_status="OutOfSync"} == 1
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "ArgoCD Application が OutOfSync: {{ $labels.name }}"
+            description: >-
+              ArgoCD Application {{ $labels.name }}（project: {{ $labels.project }}）が
+              30 分以上 OutOfSync 状態です。
+              Argo CD controller が停止しているか、sync に失敗している可能性があります。
+              確認: argocd app get {{ $labels.name }}
+        - alert: ArgoCDAppDegraded
+          expr: |
+            argocd_app_info{health_status="Degraded"} == 1
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            summary: "ArgoCD Application が Degraded: {{ $labels.name }}"
+            description: >-
+              ArgoCD Application {{ $labels.name }}（project: {{ $labels.project }}）が
+              15 分以上 Degraded 状態です。
+              デプロイ失敗またはリソース異常の可能性があります。
+              確認: argocd app get {{ $labels.name }}
+              ロールバック: argocd app rollback {{ $labels.name }}
+        - alert: ArgoCDAppMissing
+          expr: |
+            argocd_app_info{health_status="Missing"} == 1
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            summary: "ArgoCD Application が Missing: {{ $labels.name }}"
+            description: >-
+              ArgoCD Application {{ $labels.name }}（project: {{ $labels.project }}）のリソースが
+              Missing 状態です。
+              Argo CD sync が未実行か、namespace が存在しない可能性があります。
+              確認: argocd app get {{ $labels.name }}
+              手動 sync: argocd app sync {{ $labels.name }}

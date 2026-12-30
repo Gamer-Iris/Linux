@@ -1,0 +1,50 @@
+######################################################################################################################################################
+# ファイル   : argo-cd-custom.yml
+#
+# ----------------------------------------------------------------------------------------------------------------------------------------------------
+# 【修正履歴】
+# V-001      : 2027/01/09                 Gamer-Iris   新規作成
+#
+######################################################################################################################################################
+# Argo CD Helm values 設定
+server:
+  resources:
+    requests: {cpu: 50m, memory: 64Mi}
+  service:
+    servicePortHttp: 80
+    servicePortHttps: 443
+    type: LoadBalancer
+    externalTrafficPolicy: Local
+    loadBalancerIP: "192.168.11.71"
+controller:
+  resources:
+    requests: {cpu: 250m, memory: 256Mi}
+  metrics:
+    enabled: true
+# 配布定義の展開メモリを確保し、生成の同時実行を1つにする。
+repoServer:
+  extraArgs: [--parallelismlimit=1]
+  resources:
+    requests: {cpu: 10m, memory: 3Gi}
+    limits: {memory: 4Gi}
+  copyutil:
+    resources:
+      requests: {cpu: 50m, memory: 64Mi}
+dex:
+  resources:
+    requests: {cpu: 10m, memory: 32Mi}
+  initImage:
+    resources:
+      requests: {cpu: 5m, memory: 96Mi}
+redis:
+  resources:
+    requests: {cpu: 100m, memory: 64Mi}
+redisSecretInit:
+  resources:
+    requests: {cpu: 100m, memory: 64Mi}
+applicationSet:
+  resources:
+    requests: {cpu: 100m, memory: 128Mi}
+notifications:
+  resources:
+    requests: {cpu: 100m, memory: 128Mi}

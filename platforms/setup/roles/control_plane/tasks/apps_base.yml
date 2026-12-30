@@ -1,0 +1,788 @@
+######################################################################################################################################################
+# ファイル   : apps_base.yml
+#
+# ----------------------------------------------------------------------------------------------------------------------------------------------------
+# 【修正履歴】
+# V-001      : 2027/01/09                 Gamer-Iris   新規作成
+#
+######################################################################################################################################################
+# 基盤アプリ適用
+- name: Helm アーキテクチャを解決
+  ansible.builtin.set_fact:
+    _helm_detected_architecture: >-
+      {{
+        (ansible_facts | default({})).get(
+          'architecture',
+          (ansible_facts | default({})).get(
+            'ansible_architecture',
+            ansible_architecture | default('')
+          )
+        ) | trim
+      }}
+  when: inventory_hostname == groups['control_plane'][0]
+- name: Helm download アーキテクチャを解決
+  ansible.builtin.set_fact:
+    _helm_arch: "{{ {'x86_64': 'amd64', 'amd64': 'amd64', 'aarch64': 'arm64', 'arm64': 'arm64'}.get(_helm_detected_architecture, '') }}"
+  when: inventory_hostname == groups['control_plane'][0]
+- name: Helm 対応アーキテクチャを確認
+  ansible.builtin.fail:
+    msg: "Helm のインストールに未対応のアーキテクチャです: {{ _helm_detected_architecture | default('') }} (対応: x86_64, amd64, aarch64, arm64)"
+  when:
+    - inventory_hostname == groups['control_plane'][0]
+    - _helm_arch | length == 0
+- name: Helm 指定バージョンを正規化
+  ansible.builtin.set_fact:
+    _helm_requested_version: "{{ helm_version | string | trim }}"
+  when: inventory_hostname == groups['control_plane'][0]
+- name: Helm 指定バージョンの形式を確認
+  ansible.builtin.fail:
+    msg: "helm_version は bootstrap.sh で解決された vX.Y.Z 形式にしてください: {{ _helm_requested_version }}"
+  when:
+    - inventory_hostname == groups['control_plane'][0]
+    - _helm_requested_version is not match('^v[0-9]+\\.[0-9]+\\.[0-9]+$')
+- name: Helm resolved version を設定
+  ansible.builtin.set_fact:
+    helm_resolved_version: "{{ _helm_requested_version }}"
+  when: inventory_hostname == groups['control_plane'][0]
+- name: Helm インストール URL を設定
+  ansible.builtin.set_fact:
+    _helm_archive_url: "{{ helm_download_base_url }}/helm-{{ helm_resolved_version }}-linux-{{ _helm_arch }}.tar.gz"
+    _helm_checksum_url: "{{ helm_download_base_url }}/helm-{{ helm_resolved_version }}-linux-{{ _helm_arch }}.tar.gz.sha256"
+  when: inventory_hostname == groups['control_plane'][0]
+- name: Helm 現在バージョンを確認
+  ansible.builtin.command:
+    argv:
+      - "{{ helm_install_path }}"
+      - version
+      - --template
+      - "{% raw %}{{ .Version }}{% endraw %}"
+  register: _helm_current_version
+  changed_when: false
+  failed_when: false
+  when: inventory_hostname == groups['control_plane'][0]
+- name: Helm インストール済みバージョンを抽出
+  ansible.builtin.set_fact:
+    _helm_installed_version: "{{ _helm_current_version.stdout | trim }}"
+  when: inventory_hostname == groups['control_plane'][0]
+- name: Helm リリース URL の到達性を確認
+  ansible.builtin.uri:
+    url: "{{ item }}"
+    method: HEAD
+    status_code: 200
+    timeout: 30
+    follow_redirects: all
+  loop:
+    - "{{ _helm_archive_url }}"
+    - "{{ _helm_checksum_url }}"
+  register: _helm_release_head
+  changed_when: false
+  failed_when: false
+  retries: 3
+  delay: 5
+  until: _helm_release_head.status | default(0) == 200
+  when:
+    - inventory_hostname == groups['control_plane'][0]
+    - _helm_installed_version != helm_resolved_version
+- name: Helm リリース URL の確認に失敗した場合は停止
+  ansible.builtin.fail:
+    msg: >-
+      Helm {{ helm_resolved_version }} の取得先に到達できません。
+      url={{ item.item }}
+      status={{ item.status | default('unknown') }}
+      msg={{ item.msg | default('') }}
+      proxy / DNS / TLS / HTTP version の影響を確認してください。
+      control-plane-01 での手動確認例:
+      curl -Iv {{ _helm_archive_url }};
+      curl -Iv {{ _helm_checksum_url }};
+      env | awk -F= 'tolower($1) ~ /proxy/ { print $1"=<redacted>" }';
+      getent hosts api.github.com;
+      getent hosts get.helm.sh;
+      curl --version
+  loop: "{{ _helm_release_head.results | default([]) }}"
+  when:
+    - inventory_hostname == groups['control_plane'][0]
+    - _helm_installed_version != helm_resolved_version
+    - item.status | default(0) != 200
+- name: Helmを専用の一時領域から導入
+  when:
+    - inventory_hostname == groups['control_plane'][0]
+    - _helm_installed_version != helm_resolved_version
+  block:
+    - name: Helmの一時領域を用意
+      ansible.builtin.tempfile:
+        state: directory
+        prefix: linux-helm-verified-
+      register: _helm_staging
+    - name: Helmの一時領域を保持
+      ansible.builtin.set_fact:
+        _helm_work_dir: "{{ _helm_staging.path }}"
+    - name: Helm checksum を取得
+      ansible.builtin.get_url:
+        url: "{{ _helm_checksum_url }}"
+        dest: "{{ _helm_work_dir }}/helm.tar.gz.sha256"
+        mode: "0644"
+        timeout: 30
+      when:
+        - inventory_hostname == groups['control_plane'][0]
+        - _helm_installed_version != helm_resolved_version
+    - name: Helm checksum を読み込む
+      ansible.builtin.slurp:
+        src: "{{ _helm_work_dir }}/helm.tar.gz.sha256"
+      register: _helm_checksum_file
+      when:
+        - inventory_hostname == groups['control_plane'][0]
+        - _helm_installed_version != helm_resolved_version
+    - name: Helm checksum 値を検証
+      ansible.builtin.set_fact:
+        _helm_checksum: "{{ (_helm_checksum_file.content | b64decode | regex_search('\\S+') | default('', true)) }}"
+      when:
+        - inventory_hostname == groups['control_plane'][0]
+        - _helm_installed_version != helm_resolved_version
+    - name: Helm checksum が不正な場合は停止
+      ansible.builtin.fail:
+        msg: "Helm checksum の形式が不正です: {{ _helm_checksum_url }}"
+      when:
+        - inventory_hostname == groups['control_plane'][0]
+        - _helm_installed_version != helm_resolved_version
+        - _helm_checksum is not match('^[0-9a-fA-F]{64}$')
+    - name: Helm archive を checksum 検証付きで取得
+      ansible.builtin.get_url:
+        url: "{{ _helm_archive_url }}"
+        dest: "{{ _helm_work_dir }}/helm.tar.gz"
+        checksum: "sha256:{{ _helm_checksum }}"
+        mode: "0644"
+        timeout: 60
+      when:
+        - inventory_hostname == groups['control_plane'][0]
+        - _helm_installed_version != helm_resolved_version
+    - name: Helm archive を展開
+      ansible.builtin.unarchive:
+        src: "{{ _helm_work_dir }}/helm.tar.gz"
+        dest: "{{ _helm_work_dir }}"
+        remote_src: true
+      when:
+        - inventory_hostname == groups['control_plane'][0]
+        - _helm_installed_version != helm_resolved_version
+    - name: Helm binary を配置
+      ansible.builtin.copy:
+        src: "{{ _helm_work_dir }}/linux-{{ _helm_arch }}/helm"
+        dest: "{{ helm_install_path }}"
+        remote_src: true
+        owner: root
+        group: root
+        mode: "0755"
+      when:
+        - inventory_hostname == groups['control_plane'][0]
+        - _helm_installed_version != helm_resolved_version
+  always:
+    - name: Helmの一時領域を除去
+      ansible.builtin.file:
+        path: "{{ _helm_staging.path }}"
+        state: absent
+      when:
+        - _helm_staging is defined
+        - _helm_staging.path is defined
+- name: Helm インストール結果を検証
+  ansible.builtin.command:
+    argv:
+      - "{{ helm_install_path }}"
+      - version
+      - --template
+      - "{% raw %}{{ .Version }}{% endraw %}"
+  register: _helm_verify
+  changed_when: false
+  failed_when: (_helm_verify.stdout | trim) != helm_resolved_version
+  when: inventory_hostname == groups['control_plane'][0]
+- name: GitHub REST API version を解決
+  ansible.builtin.include_tasks: github_api_version.yml
+  when: inventory_hostname == groups['control_plane'][0]
+- name: ArgoCD CLI をインストール（アーキテクチャ対応）
+  ansible.builtin.shell: |
+    set -euo pipefail
+    ARCH=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
+    [[ "${ARCH}" == amd64 || "${ARCH}" == arm64 ]]
+    LATEST="{{ versions.argocd_cli }}"
+    if [[ ! "${LATEST}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+      echo "ERROR: GitHub API から ArgoCD 最新バージョンを取得できませんでした" >&2
+      exit 1
+    fi
+    CURRENT="$(argocd version --client --short 2>/dev/null | sed -n 's/.*v\([0-9][^+[:space:]]*\).*/v\1/p' | head -n1 || true)"
+    if [ "${CURRENT}" = "${LATEST}" ]; then
+      echo "ArgoCD CLI ${LATEST} is already installed"
+      exit 0
+    fi
+    umask 077
+    review_dir="$(mktemp -d)"
+    trap 'rm -rf "${review_dir}"' EXIT
+    artifact="argocd-linux-${ARCH}"
+    base="https://github.com/argoproj/argo-cd/releases/download/${LATEST}"
+    curl -fsSL -o "${review_dir}/${artifact}" "${base}/${artifact}"
+    curl -fsSL -o "${review_dir}/checksums" "${base}/cli_checksums.txt"
+    expected="$(awk -v file="${artifact}" '$2 == file || $2 == "*" file { print $1 }' "${review_dir}/checksums")"
+    [[ "${expected}" =~ ^[0-9a-fA-F]{64}$ ]]
+    actual="$(sha256sum "${review_dir}/${artifact}" | awk '{print $1}')"
+    test "${actual}" = "${expected,,}"
+    install -m 0755 "${review_dir}/${artifact}" /usr/local/bin/argocd
+  args:
+    executable: /bin/bash
+  register: _argocd_cli_install
+  changed_when: "'already installed' not in _argocd_cli_install.stdout"
+  when: inventory_hostname == groups['control_plane'][0]
+- name: 初期構築と更新で同じchartの固定値を読む
+  ansible.builtin.set_fact:
+    _chart_lock: "{{ lookup('ansible.builtin.file', repo_root ~ '/platforms/settings/versions.lock.json') | from_json }}"
+  when: inventory_hostname == groups['control_plane'][0]
+
+- name: Calico node が全 k8s node で Ready になるまで待機
+  ansible.builtin.shell: |
+    set -e
+    kubectl -n kube-system rollout status ds/calico-node --timeout=30s
+    kubectl -n kube-system wait pod \
+      -l k8s-app=calico-node \
+      --for=condition=Ready \
+      --timeout=30s
+    node_count="$(kubectl get nodes --no-headers | wc -l)"
+    set -- $(kubectl -n kube-system get ds calico-node -o jsonpath='{.status.desiredNumberScheduled} {.status.numberReady} {.status.numberAvailable} {.status.updatedNumberScheduled}')
+    desired="$1"
+    ready="$2"
+    available="$3"
+    updated="$4"
+    test "${desired}" = "${node_count}"
+    test "${ready}" = "${node_count}"
+    test "${available}" = "${node_count}"
+    test "${updated}" = "${node_count}"
+    echo "calico-node desired=${desired} ready=${ready} available=${available} updated=${updated} nodes=${node_count}"
+  become: false
+  environment:
+    KUBECONFIG: "{{ setup_user_home }}/.kube/config"
+  changed_when: false
+  register: _calico_all_nodes_ready
+  retries: 30
+  delay: 5
+  until: _calico_all_nodes_ready.rc == 0
+  when: inventory_hostname == groups['control_plane'][0]
+- name: MetalLB operator を構築時に解決した chart version でインストール
+  ansible.builtin.shell: |
+    set -eo pipefail
+    test "{{ versions.metallb_chart }}" = "{{ _chart_lock.versions.metallb_chart }}"
+    umask 077
+    work="$(mktemp -d)"
+    trap 'rm -f "$work/chart.tgz"; rmdir "$work"' EXIT
+    curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+      {{ _chart_lock.upgrade_artifacts.metallb_chart.url | quote }} -o "$work/chart.tgz"
+    printf '%s  %s\n' {{ _chart_lock.upgrade_artifacts.metallb_chart.sha256 | quote }} "$work/chart.tgz" | sha256sum --check --strict -
+    helm upgrade --install metallb "$work/chart.tgz" \
+      --version {{ versions.metallb_chart }} \
+      -f {{ repo_root }}/platforms/kubernetes/apps/metallb/helm/metallb-custom.yml \
+      -n {{ metallb_namespace }} --create-namespace \
+      --set controller.tolerations[0].key=node-role.kubernetes.io/control-plane \
+      --set controller.tolerations[0].operator=Exists \
+      --set controller.tolerations[0].effect=NoSchedule \
+      --set controller.tolerations[1].key=node-role.kubernetes.io/master \
+      --set controller.tolerations[1].operator=Exists \
+      --set controller.tolerations[1].effect=NoSchedule \
+      --wait --timeout {{ helm_install_timeout }} 2>&1
+  args:
+    executable: /bin/bash
+  become: false
+  environment:
+    KUBECONFIG: "{{ setup_user_home }}/.kube/config"
+  register: _metallb_helm
+  changed_when: >
+    'has been upgraded' in _metallb_helm.stdout or
+    'has been deployed' in _metallb_helm.stdout
+  when: inventory_hostname == groups['control_plane'][0]
+  retries: 2
+  delay: 30
+  until: _metallb_helm.rc == 0
+- name: インストールした MetalLB chart version をログ出力
+  ansible.builtin.shell: helm list -n {{ metallb_namespace }} -o json | python3 -c "import sys,json;d=json.load(sys.stdin);print(d[0]['chart'] if d else 'not found')"
+  become: false
+  environment:
+    KUBECONFIG: "{{ setup_user_home }}/.kube/config"
+  register: _metallb_installed_chart
+  changed_when: false
+  when: inventory_hostname == groups['control_plane'][0]
+- name: MetalLB chart version（ログ）
+  ansible.builtin.debug:
+    msg: "MetalLB installed: {{ _metallb_installed_chart.stdout }}"
+  when: inventory_hostname == groups['control_plane'][0]
+- name: MetalLB controller が Ready になるまで待機
+  ansible.builtin.command: >
+    kubectl -n {{ metallb_namespace }}
+    rollout status deploy/metallb-controller
+    --timeout={{ pod_ready_timeout }}s
+  become: false
+  environment:
+    KUBECONFIG: "{{ setup_user_home }}/.kube/config"
+  changed_when: false
+  register: _metallb_controller_ready
+  retries: 3
+  delay: 20
+  until: _metallb_controller_ready.rc == 0
+  when: inventory_hostname == groups['control_plane'][0]
+- name: MetalLB webhook service / endpoints / endpointslice を待機
+  ansible.builtin.shell: |
+    python3 - <<'PY'
+    import json
+    import subprocess
+    import sys
+
+    namespace = "{{ metallb_namespace }}"
+    svc = json.loads(subprocess.check_output([
+      "kubectl", "-n", namespace, "get", "svc", "metallb-webhook-service", "-o", "json"
+    ]))
+    slices = json.loads(subprocess.check_output([
+      "kubectl", "-n", namespace, "get", "endpointslice",
+      "-l", "kubernetes.io/service-name=metallb-webhook-service", "-o", "json"
+    ]))
+
+    ports = svc.get("spec", {}).get("ports", [])
+    service_ip = svc.get("spec", {}).get("clusterIP", "")
+    if not service_ip or not ports:
+      sys.exit("MetalLB webhook service has no ClusterIP or ports")
+
+    service_port = ports[0].get("port")
+    target_port = ports[0].get("targetPort", service_port)
+    ready_endpoint = None
+    endpoint_port = None
+    for item in slices.get("items", []):
+      ports_by_name = {p.get("name"): p.get("port") for p in item.get("ports", [])}
+      ports_without_name = [p.get("port") for p in item.get("ports", [])]
+      for endpoint in item.get("endpoints", []):
+        if endpoint.get("conditions", {}).get("ready") is not True:
+          continue
+        addresses = endpoint.get("addresses", [])
+        if not addresses:
+          continue
+        endpoint_port = ports_by_name.get(ports[0].get("name")) or (ports_without_name[0] if ports_without_name else target_port)
+        ready_endpoint = {
+          "ip": addresses[0],
+          "node": endpoint.get("nodeName", "unknown"),
+          "port": endpoint_port,
+        }
+        break
+      if ready_endpoint:
+        break
+
+    if not ready_endpoint or not endpoint_port:
+      sys.exit("MetalLB webhook has no ready EndpointSlice endpoint")
+
+    print(json.dumps({
+      "service_ip": service_ip,
+      "service_port": int(service_port),
+      "target_port": target_port,
+      "endpoint_ip": ready_endpoint["ip"],
+      "endpoint_port": int(endpoint_port),
+      "endpoint_node": ready_endpoint["node"],
+      "endpointslice_count": len(slices.get("items", [])),
+    }, sort_keys=True))
+    PY
+  become: false
+  environment:
+    KUBECONFIG: "{{ setup_user_home }}/.kube/config"
+  changed_when: false
+  register: _metallb_webhook_objects
+  retries: 30
+  delay: 5
+  until: _metallb_webhook_objects.rc == 0
+  when: inventory_hostname == groups['control_plane'][0]
+- name: MetalLB webhook service IP を取得
+  ansible.builtin.set_fact:
+    _metallb_webhook_info: "{{ _metallb_webhook_objects.stdout | from_json }}"
+  when: inventory_hostname == groups['control_plane'][0]
+- name: MetalLB webhook endpoint IP を取得
+  ansible.builtin.debug:
+    msg: >-
+      MetalLB webhook service={{ _metallb_webhook_info.service_ip }}:{{ _metallb_webhook_info.service_port }}
+      endpoint={{ _metallb_webhook_info.endpoint_ip }}:{{ _metallb_webhook_info.endpoint_port }}
+      endpoint_node={{ _metallb_webhook_info.endpoint_node }}
+      endpointslice_count={{ _metallb_webhook_info.endpointslice_count }}
+  when: inventory_hostname == groups['control_plane'][0]
+- name: Calico IPPool mode を取得
+  ansible.builtin.command: >
+    kubectl get ippools.crd.projectcalico.org
+    -o custom-columns=NAME:.metadata.name,CIDR:.spec.cidr,IPIP:.spec.ipipMode,VXLAN:.spec.vxlanMode,NAT:.spec.natOutgoing,MODE:.spec.assignmentMode
+  become: false
+  environment:
+    KUBECONFIG: "{{ setup_user_home }}/.kube/config"
+  changed_when: false
+  failed_when: false
+  register: _calico_ippool_mode
+  when: inventory_hostname == groups['control_plane'][0]
+- name: MetalLB webhook 到達性を全 k8s node から確認
+  ansible.builtin.shell: |
+    umask 077
+    probe_dir="$(mktemp -d)" || exit 1
+    trap 'rm -rf -- "${probe_dir}"' EXIT
+    svc_ip={{ _metallb_webhook_info.service_ip | quote }}
+    svc_port={{ _metallb_webhook_info.service_port | quote }}
+    ep_ip={{ _metallb_webhook_info.endpoint_ip | quote }}
+    ep_port={{ _metallb_webhook_info.endpoint_port | quote }}
+
+    test_tcp() {
+      local label="$1"
+      local host="$2"
+      local port="$3"
+      local stderr_file="${probe_dir}/${label}.err"
+      if timeout 5 bash -c 'exec 3<>/dev/tcp/"$1"/"$2"' _ "${host}" "${port}" 2>"${stderr_file}"; then
+        printf '%s %s:%s OK\n' "${label}" "${host}" "${port}"
+        return 0
+      fi
+      local rc=$?
+      local err
+      err="$(tr '\n' ' ' <"${stderr_file}")"
+      if [ "${rc}" -eq 124 ]; then
+        err="timeout"
+      elif [ -z "${err}" ]; then
+        err="unknown"
+      fi
+      printf '%s %s:%s NG rc=%s error=%s\n' "${label}" "${host}" "${port}" "${rc}" "${err}"
+      return 1
+    }
+
+    service_rc=0
+    endpoint_rc=0
+    test_tcp service "${svc_ip}" "${svc_port}" || service_rc=$?
+    test_tcp endpoint "${ep_ip}" "${ep_port}" || endpoint_rc=$?
+    printf 'endpoint_node=%s checked_from=%s\n' {{ _metallb_webhook_info.endpoint_node | quote }} "$(hostname)"
+    test "${service_rc}" -eq 0
+    test "${endpoint_rc}" -eq 0
+  become: true
+  delegate_to: "{{ item }}"
+  loop: "{{ (groups['control_plane'] + groups['workers']) | unique }}"
+  changed_when: false
+  register: _metallb_webhook_reachability
+  when: inventory_hostname == groups['control_plane'][0]
+  failed_when: false
+  retries: 30
+  delay: 5
+  until: _metallb_webhook_reachability.rc == 0
+- name: MetalLB webhook 到達性エラーの案内
+  ansible.builtin.fail:
+    msg: |
+      MetalLB webhook service/endpoint に到達できません。
+      Service: {{ _metallb_webhook_info.service_ip }}:{{ _metallb_webhook_info.service_port }}
+      Endpoint: {{ _metallb_webhook_info.endpoint_ip }}:{{ _metallb_webhook_info.endpoint_port }}
+      Endpoint node: {{ _metallb_webhook_info.endpoint_node }}
+      Calico IPPool: {{ _calico_ippool_mode.stdout | default('unknown') }}
+
+      Failed checks:
+      {% for result in (_metallb_webhook_reachability.results | default([])) if (result.rc | default(0)) != 0 %}
+      - failed host={{ result.item }}
+        {{ result.stdout | default('no stdout') | indent(2) }}
+        stderr={{ result.stderr | default('') }}
+      {% endfor %}
+
+      次に確認してください:
+      - Service IP だけ失敗する場合: kube-proxy / Service iptables ルール / nft backend
+      - Endpoint IP が同一 node でも失敗する場合: controller listen / targetPort / Pod readiness
+      - Endpoint IP が node 間だけ失敗する場合: Calico VXLAN UDP/4789 / UFW routed traffic / Proxmox VM firewall / MTU
+      - Calico ipipMode が Never 以外の場合だけ IPIP protocol 4
+      - Felix ChecksumOffloadBroken=true
+  when:
+    - inventory_hostname == groups['control_plane'][0]
+    - (_metallb_webhook_reachability.results | default([]) | selectattr('rc', 'ne', 0) | list | length) > 0
+- name: MetalLB IP Pool server-side dry-run で admission webhook を確認
+  ansible.builtin.command: >
+    kubectl apply --dry-run=server
+    -f {{ repo_root }}/platforms/kubernetes/apps/metallb/metallb-config.yml
+  become: false
+  environment:
+    KUBECONFIG: "{{ setup_user_home }}/.kube/config"
+  register: _metallb_config_dry_run
+  changed_when: false
+  when: inventory_hostname == groups['control_plane'][0]
+  retries: 30
+  delay: 5
+  until: _metallb_config_dry_run.rc == 0
+- name: MetalLB IP Pool 設定を適用
+  ansible.builtin.command: >
+    kubectl apply -f {{ repo_root }}/platforms/kubernetes/apps/metallb/metallb-config.yml
+  become: false
+  environment:
+    KUBECONFIG: "{{ setup_user_home }}/.kube/config"
+  register: _metallb_config
+  changed_when: >
+    'created' in _metallb_config.stdout or
+    'configured' in _metallb_config.stdout
+  when: inventory_hostname == groups['control_plane'][0]
+  retries: 3
+  delay: 10
+  until: _metallb_config.rc == 0
+- name: ArgoCD を構築時に解決した chart version でインストール
+  ansible.builtin.shell: |
+    set -eo pipefail
+    test "{{ versions.argocd_chart }}" = "{{ _chart_lock.versions.argocd_chart }}"
+    umask 077
+    work="$(mktemp -d)"
+    trap 'rm -f "$work/chart.tgz"; rmdir "$work"' EXIT
+    curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+      {{ _chart_lock.upgrade_artifacts.argocd_chart.url | quote }} -o "$work/chart.tgz"
+    printf '%s  %s\n' {{ _chart_lock.upgrade_artifacts.argocd_chart.sha256 | quote }} "$work/chart.tgz" | sha256sum --check --strict -
+    helm upgrade --install argocd "$work/chart.tgz" \
+      --version {{ versions.argocd_chart }} \
+      -n {{ argocd_namespace }} --create-namespace \
+      --wait --timeout {{ helm_install_timeout }} \
+      -f {{ repo_root }}/platforms/kubernetes/apps/argo-cd/argo-cd-custom.yml 2>&1
+  args:
+    executable: /bin/bash
+  become: false
+  environment:
+    KUBECONFIG: "{{ setup_user_home }}/.kube/config"
+  register: _argocd_helm
+  changed_when: >
+    'has been upgraded' in _argocd_helm.stdout or
+    'has been deployed' in _argocd_helm.stdout
+  when: inventory_hostname == groups['control_plane'][0]
+  retries: 2
+  delay: 30
+  until: _argocd_helm.rc == 0
+- name: インストールした ArgoCD chart version をログ出力
+  ansible.builtin.shell: helm list -n {{ argocd_namespace }} -o json | python3 -c "import sys,json;d=json.load(sys.stdin);print(d[0]['chart'] if d else 'not found')"
+  become: false
+  environment:
+    KUBECONFIG: "{{ setup_user_home }}/.kube/config"
+  register: _argocd_installed_chart
+  changed_when: false
+  when: inventory_hostname == groups['control_plane'][0]
+- name: ArgoCD chart version（ログ）
+  ansible.builtin.debug:
+    msg: "ArgoCD installed: {{ _argocd_installed_chart.stdout }}"
+  when: inventory_hostname == groups['control_plane'][0]
+- name: ArgoCD server の LoadBalancer IP が割り当てられるまで待機
+  ansible.builtin.shell: |
+    kubectl -n {{ argocd_namespace }} get svc argocd-server \
+      -o jsonpath='{.status.loadBalancer.ingress[0].ip}'
+  become: false
+  environment:
+    KUBECONFIG: "{{ setup_user_home }}/.kube/config"
+  register: _argocd_ip_result
+  changed_when: false
+  until: _argocd_ip_result.stdout | length > 0
+  retries: 30
+  delay: 10
+  when: inventory_hostname == groups['control_plane'][0]
+- name: ArgoCD サーバーアドレスを fact に保存
+  ansible.builtin.set_fact:
+    _argocd_server: "{{ _argocd_ip_result.stdout }}"
+  when: inventory_hostname == groups['control_plane'][0]
+- name: ArgoCD 初期管理者パスワードを取得
+  ansible.builtin.shell: |
+    kubectl -n {{ argocd_namespace }} get secret argocd-initial-admin-secret \
+      -o jsonpath="{.data.password}" 2>/dev/null | base64 -d || echo ""
+  become: false
+  environment:
+    KUBECONFIG: "{{ setup_user_home }}/.kube/config"
+  register: _argocd_initial_pw
+  changed_when: false
+  no_log: true
+  when: inventory_hostname == groups['control_plane'][0]
+- name: ArgoCD 管理者パスワードを設定
+  ansible.builtin.command:
+    argv:
+      - python3
+      - "{{ playbook_dir }}/lib/configure_argocd_password.py"
+    stdin: "{{ {'server': _argocd_server, 'desired': argocd.admin_password, 'initial': _argocd_initial_pw.stdout} | to_json }}"
+  become: false
+  environment:
+    KUBECONFIG: "{{ setup_user_home }}/.kube/config"
+  register: _argocd_login
+  changed_when: "'PASSWORD_CHANGED' in _argocd_login.stdout"
+  failed_when: false
+  no_log: true
+  when: inventory_hostname == groups['control_plane'][0]
+- name: ArgoCD パスワードの不一致・接続失敗を案内
+  ansible.builtin.fail:
+    msg: >-
+      Argo CDへの認証または初回パスワード設定に失敗しました。
+      serverの到達性を確認してください。初回設定後のパスワード変更は、
+      docs/operations.md の「Argo CD adminパスワード」手順で
+      現行パスワードによる変更を完了し、settings_secret.ymlを同じ値に揃えてから再実行してください。
+      初期Secretを現行パスワードの代わりに使うことはできません。
+  when:
+    - inventory_hostname == groups['control_plane'][0]
+    - _argocd_login.rc != 0
+- name: ArgoCD 共通環境変数を fact に保存（session 使用 / ARGOCD_AUTH_TOKEN なし）
+  ansible.builtin.set_fact:
+    _argocd_env:
+      ARGOCD_SERVER: port-forward
+      ARGOCD_OPTS: "--port-forward --port-forward-namespace argocd"
+      KUBECONFIG: "{{ setup_user_home }}/.kube/config"
+  when: inventory_hostname == groups['control_plane'][0]
+- name: GitHub リポジトリが ArgoCD に登録済みか確認
+  ansible.builtin.shell: |
+    argocd repo list --output json 2>/dev/null \
+      | python3 -c 'import json, sys; repos = json.load(sys.stdin); expected = sys.argv[1]; print("present" if any(expected in r.get("repo", "") for r in repos) else "absent")' {{ ('github.com/' + github.owner + '/' + github.repo) | quote }}
+  become: false
+  environment: "{{ _argocd_env }}"
+  register: _repo_status
+  changed_when: false
+  failed_when: false
+  when: inventory_hostname == groups['control_plane'][0]
+- name: GitHub 公開HTTPS リポジトリを ArgoCD に登録
+  ansible.builtin.shell: |
+    argocd repo add {{ ('https://github.com/' + github.owner + '/' + github.repo + '.git') | quote }}
+  become: false
+  environment: "{{ _argocd_env }}"
+  when:
+    - inventory_hostname == groups['control_plane'][0]
+    - _repo_status.stdout.strip() == 'absent'
+- name: deployment1 の ArgoCD Application 存在確認
+  ansible.builtin.shell: |
+    kubectl -n argocd get application namespaces {{ 'csi-driver-smb' if (features | default({})).get('smb', true) else '' }} storages \
+      --no-headers 2>/dev/null | wc -l
+  become: false
+  environment:
+    KUBECONFIG: "{{ setup_user_home }}/.kube/config"
+  register: _d1_count
+  changed_when: false
+  when: inventory_hostname == groups['control_plane'][0]
+- name: ArgoCD Application を適用（namespaces / csi-driver-smb / storages）
+  ansible.builtin.command: >
+    python3 {{ repo_root }}/platforms/setup/bootstrap/argocd_apply.py 1
+  become: false
+  environment:
+    KUBECONFIG: "{{ setup_user_home }}/.kube/config"
+  register: _apply_d1
+  changed_when: >
+    'created' in _apply_d1.stdout or
+    'configured' in _apply_d1.stdout
+  when: inventory_hostname == groups['control_plane'][0]
+- name: deployment2 の ArgoCD Application 存在確認
+  ansible.builtin.shell: |
+    kubectl -n argocd get application sealed-secrets rook-release \
+      --no-headers 2>/dev/null | wc -l
+  become: false
+  environment:
+    KUBECONFIG: "{{ setup_user_home }}/.kube/config"
+  register: _d2_count
+  changed_when: false
+  when: inventory_hostname == groups['control_plane'][0]
+- name: ArgoCD Application を適用（sealed-secrets / rook-release）
+  ansible.builtin.command: >
+    python3 {{ repo_root }}/platforms/setup/bootstrap/argocd_apply.py 2
+  become: false
+  environment:
+    KUBECONFIG: "{{ setup_user_home }}/.kube/config"
+  register: _apply_d2
+  changed_when: >
+    'created' in _apply_d2.stdout or
+    'configured' in _apply_d2.stdout
+  when: inventory_hostname == groups['control_plane'][0]
+- name: namespaces Application を手動 sync
+  ansible.builtin.command: argocd app sync namespaces --timeout 120
+  become: false
+  environment: "{{ _argocd_env }}"
+  changed_when: false
+  register: _namespaces_sync
+  retries: 3
+  delay: 15
+  until: _namespaces_sync.rc == 0
+  when: inventory_hostname == groups['control_plane'][0]
+- name: csi-driver-smb Application を手動 sync
+  ansible.builtin.command: argocd app sync csi-driver-smb --timeout 180
+  become: false
+  environment: "{{ _argocd_env }}"
+  changed_when: false
+  register: _csi_driver_smb_sync
+  retries: 3
+  delay: 15
+  until: _csi_driver_smb_sync.rc == 0
+  when:
+    - inventory_hostname == groups['control_plane'][0]
+    - (features | default({})).get('smb', true)
+- name: sealed-secrets Application を手動 sync
+  ansible.builtin.command: argocd app sync sealed-secrets --timeout 180
+  become: false
+  environment: "{{ _argocd_env }}"
+  changed_when: false
+  register: _sealed_secrets_sync
+  retries: 3
+  delay: 15
+  until: _sealed_secrets_sync.rc == 0
+  when: inventory_hostname == groups['control_plane'][0]
+- name: sealed-secrets コントローラーが Ready になるまで待機
+  ansible.builtin.shell: |
+    kubectl -n {{ sealed_secrets_namespace }} wait pod \
+      -l app.kubernetes.io/name=sealed-secrets \
+      --for=condition=Ready \
+      --timeout={{ pod_ready_timeout }}s
+  become: false
+  environment:
+    KUBECONFIG: "{{ setup_user_home }}/.kube/config"
+  changed_when: false
+  register: _sealed_secrets_ready
+  retries: 5
+  delay: 20
+  until: _sealed_secrets_ready.rc == 0
+  when: inventory_hostname == groups['control_plane'][0]
+- name: アプリのSecretをクラスターへ反映
+  ansible.builtin.include_tasks: app_secrets.yml
+  when:
+    - inventory_hostname == groups['control_plane'][0]
+    - setup_mode | default('') in ['', 'all', 'secrets']
+- name: secrets mode は Secret の反映後に停止
+  ansible.builtin.meta: end_play
+  when:
+    - inventory_hostname == groups['control_plane'][0]
+    - setup_mode | default('') == 'secrets'
+- name: rook-release Application を手動 sync
+  ansible.builtin.command: argocd app sync rook-release --timeout 180
+  become: false
+  environment: "{{ _argocd_env }}"
+  changed_when: false
+  register: _rook_release_sync
+  retries: 3
+  delay: 15
+  until: _rook_release_sync.rc == 0
+  when: inventory_hostname == groups['control_plane'][0]
+- name: Ceph CSIの資源予約と全nodeへの配置を設定
+  ansible.builtin.shell: |
+    set -euo pipefail
+    kubectl wait --for=condition=Established crd/operatorconfigs.csi.ceph.io --timeout=180s
+    kubectl apply -f {{ repo_root }}/platforms/kubernetes/apps/rook-ceph/ceph-csi-custom.yml
+  args:
+    executable: /bin/bash
+  become: false
+  environment:
+    KUBECONFIG: "{{ setup_user_home }}/.kube/config"
+  register: _csi_resources
+  changed_when: "'created' in _csi_resources.stdout or 'configured' in _csi_resources.stdout"
+  when: inventory_hostname == groups['control_plane'][0]
+- name: rook-ceph-operator を再起動して ConfigMap 変更を反映
+  ansible.builtin.command: kubectl -n {{ rook_namespace }} rollout restart deployment/rook-ceph-operator
+  become: false
+  environment:
+    KUBECONFIG: "{{ setup_user_home }}/.kube/config"
+  register: _rook_operator_restart
+  changed_when: "'restarted' in _rook_operator_restart.stdout"
+  when: inventory_hostname == groups['control_plane'][0]
+- name: rook-ceph-operator の再起動完了を待機
+  ansible.builtin.command: >
+    kubectl -n {{ rook_namespace }} rollout status deployment/rook-ceph-operator
+    --timeout={{ pod_ready_timeout }}s
+  become: false
+  environment:
+    KUBECONFIG: "{{ setup_user_home }}/.kube/config"
+  changed_when: false
+  register: _rook_operator_rollout
+  retries: 3
+  delay: 20
+  until: _rook_operator_rollout.rc == 0
+  when: inventory_hostname == groups['control_plane'][0]
+- name: rook-ceph-operator が Ready になるまで待機
+  ansible.builtin.shell: |
+    kubectl -n {{ rook_namespace }} wait pod \
+      -l app=rook-ceph-operator \
+      --for=condition=Ready \
+      --timeout={{ pod_ready_timeout }}s
+  become: false
+  environment:
+    KUBECONFIG: "{{ setup_user_home }}/.kube/config"
+  changed_when: false
+  register: _rook_ready
+  retries: 5
+  delay: 20
+  until: _rook_ready.rc == 0
+  when: inventory_hostname == groups['control_plane'][0]

@@ -1,0 +1,305 @@
+######################################################################################################################################################
+# ファイル   : homepage-deployment.yml
+#
+# ----------------------------------------------------------------------------------------------------------------------------------------------------
+# 【修正履歴】
+# V-001      : 2027/01/09                 Gamer-Iris   新規作成
+#
+######################################################################################################################################################
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: homepage
+  namespace: homepage
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: homepage
+  template:
+    metadata:
+      labels:
+        app: homepage
+      annotations:
+        assets-checksum: 7d089019e87b0f3dd64d562116fa7d97677c5aa4b4ce6dd23749f8743efe1ec2
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: homepage
+          image: ghcr.io/gethomepage/homepage:v2.11.0@sha256:4a82cc6e2cd63d709039a9ea8827274751a1bb04575ef354b8f7295c1d5403b3
+          command:
+            - node
+            - /app/server.js
+          securityContext:
+            runAsUser: 1000
+            runAsGroup: 1000
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: &id001
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+              ephemeral-storage: 64Mi
+            limits:
+              cpu: '1'
+              memory: 512Mi
+              ephemeral-storage: 256Mi
+          envFrom:
+            - configMapRef:
+                name: homepage-environment
+          volumeMounts:
+            - name: configuration
+              mountPath: /app/config
+              readOnly: true
+            - name: assets
+              mountPath: /app/public/images
+              readOnly: true
+            - name: logs
+              mountPath: /app/config/logs
+            - name: cache
+              mountPath: /app/.next/cache
+          readinessProbe:
+            tcpSocket:
+              port: 3000
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: 3000
+            periodSeconds: 20
+        - name: public-entry
+          image: nginx:1.30.9-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
+          command:
+            - nginx
+            - -g
+            - daemon off;
+          securityContext:
+            runAsUser: 101
+            runAsGroup: 101
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: *id001
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
+              ephemeral-storage: 64Mi
+            limits:
+              cpu: 500m
+              memory: 128Mi
+              ephemeral-storage: 128Mi
+          volumeMounts:
+            - name: configuration
+              mountPath: /etc/nginx/nginx.conf
+              subPath: nginx.conf
+              readOnly: true
+            - name: entry-tmp
+              mountPath: /tmp
+          readinessProbe:
+            tcpSocket:
+              port: 8081
+            periodSeconds: 10
+      volumes:
+        - name: configuration
+          configMap:
+            name: homepage-configuration
+        - name: assets
+          configMap:
+            name: homepage-assets
+        - name: logs
+          emptyDir:
+            sizeLimit: 128Mi
+        - name: cache
+          emptyDir:
+            sizeLimit: 128Mi
+        - name: entry-tmp
+          emptyDir:
+            sizeLimit: 128Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: homepage-service
+  namespace: homepage
+spec:
+  selector:
+    app: homepage
+  type: LoadBalancer
+  loadBalancerIP: 192.168.11.76
+  externalTrafficPolicy: Local
+  ports:
+    - name: management
+      port: 80
+      targetPort: 8081
+    - name: cloudflare
+      port: 8082
+      targetPort: 8082
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: homepage-information
+  namespace: homepage
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: homepage-information
+  template:
+    metadata:
+      labels:
+        app: homepage-information
+      annotations:
+        cni.projectcalico.org/ipv4pools: '["management-ipv4-ippool"]'
+        assets-checksum: 7d089019e87b0f3dd64d562116fa7d97677c5aa4b4ce6dd23749f8743efe1ec2
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: information
+          image: ghcr.io/gethomepage/homepage:v2.11.0@sha256:4a82cc6e2cd63d709039a9ea8827274751a1bb04575ef354b8f7295c1d5403b3
+          command:
+            - node
+            - /code/runtime.cjs
+          securityContext:
+            runAsUser: 1000
+            runAsGroup: 1000
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 25m
+              memory: 128Mi
+              ephemeral-storage: 16Mi
+            limits:
+              cpu: '1'
+              memory: 384Mi
+              ephemeral-storage: 32Mi
+          volumeMounts:
+            - name: code
+              mountPath: /code
+              readOnly: true
+            - name: configuration
+              mountPath: /configuration
+              readOnly: true
+            - name: credentials
+              mountPath: /credentials
+              readOnly: true
+            - name: access
+              mountPath: /access
+              readOnly: true
+            - name: assets
+              mountPath: /assets
+              readOnly: true
+            - name: data
+              mountPath: /data
+              readOnly: false
+            - name: fonts
+              mountPath: /fonts
+              readOnly: true
+          readinessProbe:
+            tcpSocket:
+              port: 9000
+            periodSeconds: 10
+      volumes:
+        - name: code
+          configMap:
+            name: homepage-information
+        - name: configuration
+          configMap:
+            name: homepage-configuration
+            items:
+              - key: runtime.json
+                path: runtime.json
+        - name: credentials
+          secret:
+            secretName: homepage-secret
+            defaultMode: 288
+        - name: access
+          configMap:
+            name: homepage-access
+            optional: true
+        - name: assets
+          configMap:
+            name: homepage-assets
+        - name: data
+          persistentVolumeClaim:
+            claimName: homepage-settings
+        - name: fonts
+          projected:
+            sources:
+              - configMap:
+                  name: homepage-fonts-noto-0
+              - configMap:
+                  name: homepage-fonts-noto-1
+              - configMap:
+                  name: homepage-fonts-noto-2
+              - configMap:
+                  name: homepage-fonts-maru-0
+              - configMap:
+                  name: homepage-fonts-maru-1
+              - configMap:
+                  name: homepage-fonts-maru-2
+              - configMap:
+                  name: homepage-fonts-game-0
+              - configMap:
+                  name: homepage-fonts-story-0
+              - configMap:
+                  name: homepage-fonts-story-1
+              - configMap:
+                  name: homepage-fonts-story-2
+              - configMap:
+                  name: homepage-fonts-dot-0
+              - configMap:
+                  name: homepage-fonts-index
+  strategy:
+    type: Recreate
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: homepage-information
+  namespace: homepage
+spec:
+  selector:
+    app: homepage-information
+  ports:
+    - name: information
+      port: 9000
+      targetPort: 9000
+    - name: public-data
+      port: 9001
+      targetPort: 9001
+    - name: settings
+      port: 9002
+      targetPort: 9002
+  type: ClusterIP
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: homepage-settings
+  namespace: homepage
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: cephfs-storage-class
+  resources:
+    requests:
+      storage: 1Gi

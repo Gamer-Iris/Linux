@@ -1,0 +1,402 @@
+######################################################################################################################################################
+# ファイル   : apps_extras.yml
+#
+# ----------------------------------------------------------------------------------------------------------------------------------------------------
+# 【修正履歴】
+# V-001      : 2027/01/09                 Gamer-Iris   新規作成
+#
+######################################################################################################################################################
+# 追加アプリ適用
+- name: ArgoCD server の LoadBalancer IP を取得
+  ansible.builtin.shell: |
+    kubectl -n {{ argocd_namespace }} get svc argocd-server \
+      -o jsonpath='{.status.loadBalancer.ingress[0].ip}'
+  become: false
+  environment:
+    KUBECONFIG: "{{ setup_user_home }}/.kube/config"
+  register: _argocd_server
+  changed_when: false
+  until: _argocd_server.stdout | length > 0
+  retries: 12
+  delay: 10
+  when: "inventory_hostname == groups['control_plane'][0]"
+
+- name: ArgoCD にログイン（session 方式 / token 生成なし）
+  ansible.builtin.command:
+    argv:
+      - argocd
+      - login
+      - port-forward
+      - --username
+      - admin
+      - --port-forward
+      - --port-forward-namespace
+      - argocd
+      - --grpc-web
+    stdin: "{{ argocd.admin_password }}"
+  become: false
+  environment:
+    KUBECONFIG: "{{ setup_user_home }}/.kube/config"
+  changed_when: false
+  no_log: true
+  when: "inventory_hostname == groups['control_plane'][0]"
+
+- name: ArgoCD 共通環境変数を fact に保存（session 使用 / ARGOCD_AUTH_TOKEN なし）
+  ansible.builtin.set_fact:
+    _argocd_env:
+      ARGOCD_SERVER: port-forward
+      ARGOCD_OPTS: "--port-forward --port-forward-namespace argocd"
+      KUBECONFIG: "{{ setup_user_home }}/.kube/config"
+  when: "inventory_hostname == groups['control_plane'][0]"
+
+- name: MariaDB Applicationだけを先行作成
+  ansible.builtin.shell: |
+    set -euo pipefail
+    python3 {{ (repo_root + "/platforms/setup/bootstrap/argocd_apply.py") | quote }} 3 --only mariadb-phpmyadmin
+  args:
+    executable: /bin/bash
+  become: false
+  environment:
+    KUBECONFIG: "{{ setup_user_home }}/.kube/config"
+  register: _apply_database_app
+  changed_when: "'created' in _apply_database_app.stdout or 'configured' in _apply_database_app.stdout"
+  when: "inventory_hostname == groups['control_plane'][0]"
+
+- name: app が参照する Secret が作成済みであることを確認（未作成なら先に setup.sh secrets を実行）
+  ansible.builtin.shell: |
+    set -e
+    kubectl -n monitoring get secret grafana-admin-secret >/dev/null
+    if {{ (features | default({})).get('discord', true) | ternary('true', 'false') }}; then kubectl -n monitoring get secret alertmanager-discord-secret >/dev/null; fi
+    if {{ (features | default({})).get('cloudflare', true) | ternary('true', 'false') }}; then kubectl -n cloudflare get secret cloudflare-secret >/dev/null; fi
+    kubectl -n mariadb-phpmyadmin get secret mariadb-phpmyadmin-secret >/dev/null
+    kubectl -n minecraft get secret minecraft-secret >/dev/null
+    if {{ (features | default({})).get('smb', true) | ternary('true', 'false') }}; then kubectl -n navidrome get secret navidrome-smb-secret >/dev/null; fi
+    kubectl -n homepage get secret homepage-configuration >/dev/null
+  become: false
+  environment:
+    KUBECONFIG: "{{ setup_user_home }}/.kube/config"
+  changed_when: false
+  register: _app_secret_wait
+  retries: 12
+  delay: 10
+  until: _app_secret_wait.rc == 0
+  when: "inventory_hostname == groups['control_plane'][0]"
+
+- name: Navidrome SMB PV/PVC を placeholder 資材から直接 apply
+  become: false
+  environment:
+    KUBECONFIG: "{{ setup_user_home }}/.kube/config"
+  register: _navidrome_smb_apply
+  changed_when: |
+    'created' in _navidrome_smb_apply.stdout or 'configured' in _navidrome_smb_apply.stdout or 'deleted' in _navidrome_smb_apply.stdout
+  when: "inventory_hostname == groups['control_plane'][0] and (features | default({})).get('smb', true)"
+  ansible.builtin.command:
+    argv:
+      - /bin/bash
+    stdin: |
+      set -euo pipefail
+      SMB_IP={{ smb.ip | quote }}
+      SMB_SHARE={{ smb.share | quote }}
+      if [[ -z "${SMB_IP}" ]]; then
+        echo "ERROR: Navidrome music SMB PV/PVC には smb.ip が必要です。settings_secret.yml を確認してください。" >&2
+        exit 1
+      fi
+      if [[ ! "${SMB_IP}" =~ ^[A-Za-z0-9._:-]+$ ]] || [[ ! "${SMB_SHARE}" =~ ^[A-Za-z0-9_.\ -]+$ ]]; then
+        echo "ERROR: smb.ip / smb.share に安全に扱えない文字が含まれています" >&2
+        exit 1
+      fi
+
+      SMB_SOURCE="//${SMB_IP}/${SMB_SHARE}"
+      SMB_TEMPLATE="{{ repo_root }}/platforms/kubernetes/apps/storages/smb-pvc-navidrome-music.yml"
+      if [[ ! -f "${SMB_TEMPLATE}" ]]; then
+        echo "ERROR: Navidrome SMB PV/PVC template が見つかりません: ${SMB_TEMPLATE}" >&2
+        exit 1
+      fi
+
+      kubectl get csidriver smb.csi.k8s.io >/dev/null
+      kubectl get namespace navidrome >/dev/null
+      if {{ (features | default({})).get('smb', true) | ternary('true', 'false') }}; then kubectl -n navidrome get secret navidrome-smb-secret >/dev/null; fi
+
+      existing_source="$(kubectl get pv navidrome-music-pv -o jsonpath='{.spec.csi.volumeAttributes.source}' --ignore-not-found)"
+      if [[ -n "${existing_source}" && "${existing_source}" != "${SMB_SOURCE}" ]]; then
+        replicas="$(kubectl -n navidrome get deployment navidrome -o jsonpath='{.spec.replicas}')"
+        if [[ "${replicas}" != "0" ]]; then
+          echo "ERROR: Git上のNavidrome replicasを0へ変更してsyncしてからSMBを切り替えてください。" >&2
+          exit 1
+        fi
+        # GitOps側で停止済みでも、終了中のPodが残る間はPVCを削除しない。
+        consumers="$(kubectl -n navidrome get pods -o json | python3 -c '
+      import json, sys
+      pods = json.load(sys.stdin)["items"]
+      if not isinstance(pods, list):
+        sys.exit("Pod一覧の形式が不正です")
+      consumers = 0
+      for pod in pods:
+        volumes = pod["spec"]["volumes"]
+        if not isinstance(volumes, list):
+          sys.exit("Podのvolume一覧が不正です")
+        for volume in volumes:
+          if not isinstance(volume, dict) or not any(isinstance(v, dict) for v in volume.values()):
+            sys.exit("volumeの形式が不正です")
+          if "persistentVolumeClaim" in volume:
+            name = volume["persistentVolumeClaim"]["claimName"]
+            if not isinstance(name, str) or not name.strip():
+              sys.exit("PVC名が不正です")
+            if name == "navidrome-music-pvc":
+              consumers += 1
+      print(consumers)')"
+        if [[ "${consumers}" != "0" ]]; then
+          echo "ERROR: SMB変更前にGit上のNavidrome replicasを0へ変更してsyncし、Pod終了を待ってください。" >&2
+          echo "手順: docs/operations.md の「SMB接続先変更」" >&2
+          exit 1
+        fi
+        echo "Navidrome SMB PV/PVC を再作成します（SMB上のデータは保持）。"
+        kubectl -n navidrome delete pvc navidrome-music-pvc --ignore-not-found --wait=true --timeout=120s
+        kubectl delete pv navidrome-music-pv --ignore-not-found --wait=true --timeout=120s
+      fi
+
+      export SMB_IP SMB_SHARE
+      command -v envsubst >/dev/null
+      envsubst '${SMB_IP} ${SMB_SHARE}' < "${SMB_TEMPLATE}" | kubectl apply -f -
+  no_log: true
+
+- name: MariaDB app を先行sync（DB初期化の前提）
+  ansible.builtin.command: argocd app sync mariadb-phpmyadmin --timeout 180
+  become: false
+  environment: "{{ _argocd_env }}"
+  changed_when: false
+  register: _mariadb_sync
+  retries: 3
+  delay: 15
+  until: _mariadb_sync.rc == 0
+  when: "inventory_hostname == groups['control_plane'][0]"
+
+- name: MariaDB Deployment が利用可能になるまで待機
+  ansible.builtin.command: |
+    kubectl -n mariadb-phpmyadmin rollout status deployment/mariadb-phpmyadmin-mariadb-deployment --timeout=300s
+  become: false
+  environment:
+    KUBECONFIG: "{{ setup_user_home }}/.kube/config"
+  changed_when: false
+  when: "inventory_hostname == groups['control_plane'][0]"
+
+- name: MariaDB 初回初期化と SQL 接続の完了を待機
+  ansible.builtin.command:
+    argv:
+      - kubectl
+      - -n
+      - mariadb-phpmyadmin
+      - exec
+      - deployment/mariadb-phpmyadmin-mariadb-deployment
+      - --
+      - sh
+      - -ec
+      - MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mariadb --user=root --execute="SELECT 1"
+  become: false
+  environment:
+    KUBECONFIG: "{{ setup_user_home }}/.kube/config"
+  register: _mariadb_sql_ready
+  changed_when: false
+  no_log: true
+  retries: 60
+  delay: 5
+  until: _mariadb_sql_ready.rc == 0
+  when: "inventory_hostname == groups['control_plane'][0]"
+
+- name: アプリ用database・user・権限を冪等作成
+  become: false
+  environment:
+    KUBECONFIG: "{{ setup_user_home }}/.kube/config"
+  changed_when: false
+  no_log: true
+  when: "inventory_hostname == groups['control_plane'][0]"
+  ansible.builtin.command:
+    argv:
+      - /bin/bash
+    stdin: |
+      set -euo pipefail
+
+      sql_escape() {
+        printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e "s/'/''/g"
+      }
+
+
+      SQL=""
+      {% for database in [databases.database1, databases.database2, databases.database3] %}
+      DB_NAME={{ database.databasename | quote }}
+      DB_USER={{ database.username | quote }}
+      DB_PASSWORD="$(printf '%s' {{ database.password | b64encode | quote }} | base64 -d)"
+      DB_PASSWORD_SQL="$(sql_escape "${DB_PASSWORD}")"
+      SQL+="CREATE DATABASE IF NOT EXISTS \`${DB_NAME}\`;"
+      SQL+="CREATE USER IF NOT EXISTS '${DB_USER}'@'%' IDENTIFIED BY '${DB_PASSWORD_SQL}';"
+      SQL+="ALTER USER '${DB_USER}'@'%' IDENTIFIED BY '${DB_PASSWORD_SQL}';"
+      SQL+="GRANT ALL PRIVILEGES ON \`${DB_NAME}\`.* TO '${DB_USER}'@'%';"
+      {% endfor %}
+      SQL+="FLUSH PRIVILEGES;"
+
+      printf '%s' "$SQL" | kubectl -n mariadb-phpmyadmin exec -i deployment/mariadb-phpmyadmin-mariadb-deployment -- \
+        sh -ec 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mariadb --user=root'
+
+- name: Apply DNS and egress before any Tunnel application
+  ansible.builtin.shell: |
+    set -euo pipefail
+    kubectl apply -f {{ repo_root }}/platforms/kubernetes/apps/coredns/coredns-configmap.yml
+    kubectl -n kube-system rollout restart deployment/coredns
+    kubectl -n kube-system rollout status deployment/coredns --timeout=180s
+    kubectl apply -f {{ repo_root }}/platforms/kubernetes/apps/cloudflare/public-egress.yml
+  args:
+    executable: /bin/bash
+  become: false
+  environment:
+    KUBECONFIG: "{{ setup_user_home }}/.kube/config"
+  when:
+    - "inventory_hostname == groups['control_plane'][0]"
+    - "(features | default({})).get('cloudflare', true)"
+
+- name: ArgoCD Application を適用（DB初期化完了後）
+  ansible.builtin.command: |
+    python3 {{ repo_root }}/platforms/setup/bootstrap/argocd_apply.py 3
+  become: false
+  environment:
+    KUBECONFIG: "{{ setup_user_home }}/.kube/config"
+  register: _apply_d4
+  changed_when: "'created' in _apply_d4.stdout or 'configured' in _apply_d4.stdout"
+  when: "inventory_hostname == groups['control_plane'][0]"
+
+- name: 基本 app を手動 sync（Secret / PVC / CSI 待機後の収束保証）
+  ansible.builtin.command: |
+    argocd app sync {{ item }} --timeout 180
+  become: false
+  environment: "{{ _argocd_env }}"
+  register: _base_app_sync
+  changed_when: false
+  failed_when: false
+  loop: "{{ ['coredns', 'mariadb-phpmyadmin', 'metallb', 'minecraft', 'homepage'] + (['cloudflare'] if (features | default({})).get('cloudflare', true) else [])\
+    \ + (['navidrome'] if (features | default({})).get('smb', true) else []) }}"
+  when: "inventory_hostname == groups['control_plane'][0]"
+
+- name: 基本 app sync 結果をログ出力
+  ansible.builtin.debug:
+    msg: "{{ item.item }} sync result: rc={{ item.rc }}"
+  loop: "{{ _base_app_sync.results | default([]) }}"
+  when: "inventory_hostname == groups['control_plane'][0]"
+
+- name: monitoring Application を非同期 sync（auto-sync の timing 保証のため）
+  ansible.builtin.command: |
+    argocd app sync monitoring --async
+  become: false
+  environment: "{{ _argocd_env }}"
+  register: _monitoring_sync
+  changed_when: false
+  failed_when: false
+  when: "inventory_hostname == groups['control_plane'][0]"
+
+- name: monitoring sync 結果をログ出力（timeout 時も続行）
+  ansible.builtin.debug:
+    msg: |
+      monitoring sync result: rc={{ _monitoring_sync.rc }}. {% if _monitoring_sync.rc != 0 %} WARNING: monitoring sync がタイムアウトまたは失敗しました。 ArgoCD が自動 sync を継続します。setup 終了後に以下で確認してください:
+        argocd app get monitoring
+        kubectl -n monitoring get pods
+      {% endif %}
+  when: "inventory_hostname == groups['control_plane'][0]"
+
+- name: monitoring Application の health 状態を確認（best-effort / timeout は WARN）
+  ansible.builtin.shell: |
+    argocd app get monitoring --output json 2>/dev/null \
+      | python3 -c "
+    import sys, json
+    d = json.load(sys.stdin)
+    status = d.get('status', {})
+    sync = status.get('sync', {}).get('status', 'Unknown')
+    health = status.get('health', {}).get('status', 'Unknown')
+    print(f'{sync}/{health}')
+    "
+  become: false
+  environment: "{{ _argocd_env }}"
+  register: _monitoring_status
+  changed_when: false
+  until: "'Synced/Healthy' in _monitoring_status.stdout"
+  retries: 60
+  delay: 10
+  failed_when: false
+  when: "inventory_hostname == groups['control_plane'][0]"
+
+- name: monitoring / Ceph CSI 診断ログを取得（monitoring が未 Healthy の場合）
+  ansible.builtin.shell: |
+    set +e
+    echo "### kubectl get pvc -A"
+    kubectl get pvc -A
+    echo
+    echo "### kubectl get csidriver"
+    kubectl get csidriver
+    echo
+    echo "### kubectl -n rook-ceph get pods"
+    kubectl -n rook-ceph get pods
+    echo
+    echo "### kubectl -n rook-ceph get deploy"
+    kubectl -n rook-ceph get deploy
+    echo
+    echo "### kubectl -n monitoring get pods"
+    kubectl -n monitoring get pods
+  become: false
+  environment:
+    KUBECONFIG: "{{ setup_user_home }}/.kube/config"
+  register: _monitoring_diagnostics
+  changed_when: false
+  when:
+    - "inventory_hostname == groups['control_plane'][0]"
+    - "_monitoring_sync.rc != 0 or 'Synced/Healthy' not in (_monitoring_status.stdout | default(''))"
+
+- name: monitoring / Ceph CSI 診断ログを出力
+  ansible.builtin.debug:
+    msg: "{{ _monitoring_diagnostics.stdout }}"
+  when:
+    - "inventory_hostname == groups['control_plane'][0]"
+    - _monitoring_diagnostics is defined
+    - _monitoring_diagnostics.stdout is defined
+
+- name: monitoring health 確認結果をログ出力
+  ansible.builtin.debug:
+    msg: |
+      monitoring status: {{ _monitoring_status.stdout | default('unknown') }}.
+      {% if 'Synced/Healthy' not in (_monitoring_status.stdout | default('')) %}
+      WARNING: monitoring がまだ Healthy になっていません（非同期デプロイ中の可能性）。
+      以下で状態を確認してください:
+        argocd app get monitoring
+        kubectl -n monitoring get pods
+        kubectl -n monitoring get pvc
+      Alertmanager / Grafana / Prometheus の起動には 5〜10 分かかることがあります。 {% else %} monitoring は Synced/Healthy です。 {% endif %}
+  when: "inventory_hostname == groups['control_plane'][0]"
+
+- name: monitoring-rules Application を手動 sync（monitoring Healthy 後に実行）
+  ansible.builtin.command: |
+    argocd app sync monitoring-rules --timeout 120
+  become: false
+  environment: "{{ _argocd_env }}"
+  register: _monitoring_rules_sync
+  changed_when: false
+  failed_when: false
+  when: "inventory_hostname == groups['control_plane'][0]"
+
+- name: monitoring-rules sync 結果をログ出力（timeout 時も続行）
+  ansible.builtin.debug:
+    msg: |
+      monitoring-rules sync result: rc={{ _monitoring_rules_sync.rc }}.
+      {% if _monitoring_rules_sync.rc != 0 %}
+      WARNING: monitoring-rules sync に失敗しました。
+      monitoring app が Healthy になった後に ArgoCD が自動 sync します。
+      手動確認:
+        argocd app get monitoring-rules
+        kubectl -n monitoring get prometheusrule
+        kubectl -n monitoring get alertmanagerconfig
+      Discord 通知は alertmanager-discord-secret の設定後に有効になります。 {% else %} monitoring-rules は sync 済みです。 {% endif %}
+  when: "inventory_hostname == groups['control_plane'][0]"
+
+- name: Grafana 初期パスワード取得コマンドを案内
+  ansible.builtin.debug:
+    msg: |
+      Grafana 初期パスワードは以下で確認できます（初回のみ）:
+        kubectl get secret -n monitoring monitoring-grafana \
+          -o jsonpath='{.data.admin-password}' | base64 -d
+      確認後は Grafana UI（http://{{ network.service_ips.grafana }}）から 「User Info → Change Password」でパスワードを変更してください。 ※ Ansible rerun では Grafana パスワードを変更しません。
+  when: "inventory_hostname == groups['control_plane'][0]"

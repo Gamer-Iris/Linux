@@ -1,0 +1,8 @@
+{
+  "reviewed_at": "2026-12-27",
+  "version": "1.21.5",
+  "sha256": {
+    "create-external-cluster-resources.py": "b656eb5bf419b0043c59cfc6f899a1e548ad491575ba867603c0c813e3bfb4a8",
+    "import-external-cluster.sh": "e6eead811053f563b7ff2023759bcc5f41604d2e08f73d01944d2923637cb70c"
+  }
+}

@@ -1,0 +1,208 @@
+######################################################################################################################################################
+# ファイル   : argo-cd-apps-deployment3.yml
+#
+# ----------------------------------------------------------------------------------------------------------------------------------------------------
+# 【修正履歴】
+# V-001      : 2027/01/09                 Gamer-Iris   新規作成
+#
+######################################################################################################################################################
+# 各アプリの配備先と参照する資材をArgo CDへ指定する。
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cloudflare
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '10'
+spec:
+  project: default
+  source:
+    repoURL: "https://github.com/Gamer-Iris/Linux.git"
+    targetRevision: "main"
+    path: ./platforms/kubernetes/apps/cloudflare
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: cloudflare
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: coredns
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '10'
+spec:
+  project: default
+  source:
+    repoURL: "https://github.com/Gamer-Iris/Linux.git"
+    targetRevision: "main"
+    path: ./platforms/kubernetes/apps/coredns
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kube-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: mariadb-phpmyadmin
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '10'
+spec:
+  project: default
+  source:
+    repoURL: "https://github.com/Gamer-Iris/Linux.git"
+    targetRevision: "main"
+    path: ./platforms/kubernetes/apps/mariadb-phpmyadmin
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: mariadb-phpmyadmin
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: metallb
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '10'
+spec:
+  project: default
+  source:
+    repoURL: "https://github.com/Gamer-Iris/Linux.git"
+    targetRevision: "main"
+    path: ./platforms/kubernetes/apps/metallb
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: metallb-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: minecraft
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '10'
+spec:
+  project: default
+  source:
+    repoURL: "https://github.com/Gamer-Iris/Linux.git"
+    targetRevision: "main"
+    path: ./platforms/kubernetes/apps/minecraft
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: minecraft
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: false
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: monitoring
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '10'
+spec:
+  project: default
+  sources:
+    - repoURL: https://prometheus-community.github.io/helm-charts
+      targetRevision: "96.11.0"
+      chart: kube-prometheus-stack
+      helm:
+        valueFiles:
+          - $values/platforms/kubernetes/apps/monitoring/values.yml
+    - repoURL: "https://github.com/Gamer-Iris/Linux.git"
+      targetRevision: "main"
+      ref: values
+      path: ./platforms/kubernetes/apps/monitoring
+      directory:
+        include: monitoring-netpol.yml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: monitoring-rules
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '20'
+spec:
+  project: default
+  source:
+    repoURL: "https://github.com/Gamer-Iris/Linux.git"
+    targetRevision: "main"
+    path: ./platforms/kubernetes/apps/monitoring/rules
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: navidrome
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '10'
+spec:
+  project: default
+  source:
+    repoURL: "https://github.com/Gamer-Iris/Linux.git"
+    targetRevision: "main"
+    path: ./platforms/kubernetes/apps/navidrome
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: navidrome
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: homepage
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: '10'
+spec:
+  project: default
+  source:
+    repoURL: "https://github.com/Gamer-Iris/Linux.git"
+    targetRevision: "main"
+    path: ./platforms/kubernetes/apps/homepage
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: homepage
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true

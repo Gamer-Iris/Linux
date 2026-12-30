@@ -1,0 +1,620 @@
+######################################################################################################################################################
+# ファイル   : homepage-information.yml
+#
+# ----------------------------------------------------------------------------------------------------------------------------------------------------
+# 【修正履歴】
+# V-001      : 2027/01/09                 Gamer-Iris   新規作成
+#
+######################################################################################################################################################
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: homepage-information
+  namespace: homepage
+data:
+  access-keys.cjs: "/*\n######################################################################################################################################################\n\
+    # ファイル   : access-keys.cjs\n#\n# ----------------------------------------------------------------------------------------------------------------------------------------------------\n\
+    # 【修正履歴】\n# V-001      : 2027/01/09                 Gamer-Iris   新規作成\n#\n######################################################################################################################################################\n\
+    */\nconst https = require('node:https');\nconst {verifyAccess} = require('./settings-auth.cjs');\n\n// 署名の検証に使う公開鍵を取得する。\nfunction download(url) {\n  return new\
+    \ Promise((resolve, reject) => {\n    const request = https.get(url, {headers:{'Accept-Encoding':'identity'}}, response => {\n      if (response.statusCode !==\
+    \ 200 || response.headers['content-encoding']) {response.destroy(); reject(Error('keys unavailable')); return;}\n      const chunks = []; let size = 0;\n    \
+    \  response.on('data', chunk => {size += chunk.length; if (size > 131072) request.destroy(Error('keys oversized')); else chunks.push(chunk);});\n      response.on('error',\
+    \ reject);\n      response.on('end', () => {try {resolve(JSON.parse(Buffer.concat(chunks)));} catch {reject(Error('keys rejected'));}});\n    });\n    const timeout\
+    \ = setTimeout(() => request.destroy(Error('keys timeout')), 5000);\n    request.on('error', reject); request.on('close', () => clearTimeout(timeout));\n  });\n\
+    }\n\n// 固定teamの公開署名鍵を共有し、期限切れや取得失敗では設定を公開しない。\nfunction createAccessVerification(configuration, {fetchKeys = download, now = Date.now} = {}) {\n  let cached,\
+    \ until = 0, pending;\n  return async token => {\n    if (typeof token !== 'string' || token.length > 16384) throw Error('Access required');\n    const config\
+    \ = configuration();\n    if (!/^[a-z0-9-]+\\.cloudflareaccess\\.com$/.test(config.teamDomain) || !/^[a-f0-9]{64}$/.test(config.audience)) throw Error('Access\
+    \ configuration unavailable');\n    const issuer = 'https://' + config.teamDomain;\n    if (!cached || cached.issuer !== issuer || now() >= until) {\n      if\
+    \ (!pending) pending = fetchKeys(issuer + '/cdn-cgi/access/certs').then(value => {\n        if (!Array.isArray(value.keys) || !value.keys.length || value.keys.length\
+    \ > 20) throw Error('keys rejected');\n        cached = {issuer, keys:value.keys}; until = now() + 300000;\n      }).finally(() => {pending = null;});\n     \
+    \ await pending;\n    }\n    if (cached.issuer !== issuer) throw Error('Access configuration changed');\n    return verifyAccess(token, {issuer, audience:config.audience,\
+    \ keys:cached.keys, now:now()});\n  };\n}\nmodule.exports = {createAccessVerification};\n"
+  background-store.cjs: "/*\n######################################################################################################################################################\n\
+    # ファイル   : background-store.cjs\n#\n# ----------------------------------------------------------------------------------------------------------------------------------------------------\n\
+    # 【修正履歴】\n# V-001      : 2027/01/09                 Gamer-Iris   新規作成\n#\n######################################################################################################################################################\n\
+    */\nconst fs = require('node:fs');\nconst path = require('node:path');\nconst crypto = require('node:crypto');\n\n// RIFFの許可した画像chunkだけを受け付け、付加情報と動画を拒否する。\nfunction\
+    \ inspectWebP(buffer) {\n  if (!Buffer.isBuffer(buffer) || buffer.length < 26 || buffer.length > 2097152 || buffer.toString('ascii', 0, 4) !== 'RIFF' ||\n   \
+    \ buffer.toString('ascii', 8, 12) !== 'WEBP' || buffer.readUInt32LE(4) + 8 !== buffer.length) throw Error('WebP rejected');\n  let offset = 12, images = 0, width,\
+    \ height;\n  const chunks = [];\n  while (offset < buffer.length) {\n    if (offset + 8 > buffer.length) throw Error('chunk rejected');\n    const kind = buffer.toString('ascii',\
+    \ offset, offset + 4), length = buffer.readUInt32LE(offset + 4);\n    const end = offset + 8 + length, next = end + (length & 1);\n    if (next > buffer.length\
+    \ || (length & 1 && buffer[end] !== 0) || !['VP8 ', 'VP8L', 'VP8X', 'ALPH'].includes(kind) || chunks.includes(kind)) throw Error('chunk rejected');\n    chunks.push(kind);\n\
+    \    const data = buffer.subarray(offset + 8, end);\n    if (kind === 'VP8X') {\n      if (chunks.length !== 1 || length !== 10 || (data[0] & ~16) || data[1]\
+    \ || data[2] || data[3]) throw Error('extended format rejected');\n      width = data.readUIntLE(4, 3) + 1; height = data.readUIntLE(7, 3) + 1;\n    }\n    if\
+    \ (kind === 'VP8 ' || kind === 'VP8L') {\n      images++;\n      let w, h;\n      if (kind === 'VP8 ') {\n        if (length < 10 || (data[0] & 1) || !data.subarray(3,\
+    \ 6).equals(Buffer.from([157, 1, 42]))) throw Error('frame rejected');\n        w = data.readUInt16LE(6) & 16383; h = data.readUInt16LE(8) & 16383;\n      } else\
+    \ {\n        if (length < 5 || data[0] !== 47 || (data[4] & 224)) throw Error('lossless frame rejected');\n        const bits = data.readUInt32LE(1); w = (bits\
+    \ & 16383) + 1; h = ((bits >>> 14) & 16383) + 1;\n      }\n      if ((width && width !== w) || (height && height !== h)) throw Error('dimensions rejected');\n\
+    \      width = w; height = h;\n    }\n    offset = next;\n  }\n  if (images !== 1 || !width || !height || width > 2560 || height > 2560 || chunks.at(-1) === 'ALPH')\
+    \ throw Error('dimensions rejected');\n  return {width, height};\n}\n\n// 固定の番号を原子的に置き換えるため、画像履歴や利用者のファイル名を残さない。\nfunction createBackgroundStore(directory, store,\
+    \ decode, defaultBackground = 'starlit-lake') {\n  fs.mkdirSync(directory, {recursive:true, mode:0o700});\n  for (const name of fs.readdirSync(directory)) {\n\
+    \    if (/^1\\.[a-f0-9]{16}\\.tmp$/.test(name)) fs.unlinkSync(path.join(directory, name));\n  }\n  const file = path.join(directory, '1.webp');\n  let busy =\
+    \ false;\n  return {\n    exists: () => fs.existsSync(file),\n    preview: () => fs.readFileSync(file),\n    selected() {\n      if (store.read().background !==\
+    \ 'uploaded') return null;\n      try {return fs.readFileSync(file);} catch {return null;}\n    },\n    async replace(input) {\n      if (busy) throw Error('upload\
+    \ in progress');\n      busy = true;\n      let temporary, fd;\n      try {\n        if (!input || Object.keys(input).join(',') !== 'webp' || typeof input.webp\
+    \ !== 'string' || input.webp.length > 2796204 ||\n          !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(input.webp)) throw Error('upload\
+    \ rejected');\n        const bytes = Buffer.from(input.webp, 'base64'), dimensions = inspectWebP(bytes);\n        // 構造だけが正しい壊れた圧縮データも、実際に復号して拒否する。\n        const\
+    \ decoded = await decode(bytes);\n        if (decoded.width !== dimensions.width || decoded.height !== dimensions.height) throw Error('decode rejected');\n  \
+    \      temporary = path.join(directory, '1.' + crypto.randomBytes(8).toString('hex') + '.tmp');\n        fd = fs.openSync(temporary, 'wx', 0o600); fs.writeFileSync(fd,\
+    \ bytes); fs.fsyncSync(fd); fs.closeSync(fd); fd = undefined;\n        fs.renameSync(temporary, file); temporary = undefined;\n        return {uploaded:true,\
+    \ ...dimensions};\n      } finally {\n        if (fd !== undefined) fs.closeSync(fd);\n        if (temporary) {try {fs.unlinkSync(temporary);} catch (error) {if\
+    \ (error.code !== 'ENOENT') throw error;}}\n        busy = false;\n      }\n    },\n    remove() {\n      if (busy) throw Error('upload in progress');\n     \
+    \ if (store.read().background === 'uploaded') store.save({...store.read(), background:defaultBackground});\n      try {fs.unlinkSync(file);} catch (error) {if\
+    \ (error.code !== 'ENOENT') throw error;}\n      return {uploaded:false};\n    }\n  };\n}\nmodule.exports = {inspectWebP, createBackgroundStore};\n"
+  font-files.cjs: "/*\n######################################################################################################################################################\n\
+    # ファイル   : font-files.cjs\n#\n# ----------------------------------------------------------------------------------------------------------------------------------------------------\n\
+    # 【修正履歴】\n# V-001      : 2027/01/09                 Gamer-Iris   新規作成\n#\n######################################################################################################################################################\n\
+    */\nconst fs = require('node:fs');\nconst path = require('node:path');\n// 公開対象の書体ファイルをURLから特定する。\nfunction fontFile(url, directory = '/fonts') {\n  if (url !==\
+    \ '/fonts/fonts.json' && !/^\\/fonts\\/(noto|maru|game|story|dot)-[0-9]+\\.woff2$/.test(url)) return null;\n  const file = path.basename(url);\n  try {\n    const\
+    \ manifest = JSON.parse(fs.readFileSync(path.join(directory, 'fonts.json'), 'utf8'));\n    if (file !== 'fonts.json' && !Object.values(manifest).flat().some(row\
+    \ => row.file === file)) return null;\n    return {type:file.endsWith('.woff2')?'font/woff2':'application/json', body:fs.readFileSync(path.join(directory,file))};\n\
+    \  } catch {return null;}\n}\nmodule.exports = {fontFile};\n"
+  information.cjs: "/*\n######################################################################################################################################################\n\
+    # ファイル   : information.cjs\n#\n# ----------------------------------------------------------------------------------------------------------------------------------------------------\n\
+    # 【修正履歴】\n# V-001      : 2027/01/09                 Gamer-Iris   新規作成\n#\n######################################################################################################################################################\n\
+    */\nconst https = require('node:https');\nconst http = require('node:http');\nconst fs = require('node:fs');\nconst path = require('node:path');\nconst CACHE\
+    \ = new Map();\nconst FEED = 'https://www.4gamer.net/rss/index.xml';\nconst HOLIDAYS = 'https://www8.cao.go.jp/chosei/shukujitsu/syukujitsu.csv';\nconst CONDITIONAL\
+    \ = new Map();\nconst HOSTS = new Set(['gihyo.jp', 'api.open-meteo.com', 'geocoding-api.open-meteo.com', 'www.4gamer.net', 'www8.cao.go.jp']);\n\n// 取得先を固定し、圧縮・転送・過大応答・時間切れを拒否する。\n\
+    function fetchBounded(address, maximum = 1048576) {\n  return new Promise((resolve, reject) => {\n    const url = new URL(address);\n    if (url.protocol !==\
+    \ 'https:' || !HOSTS.has(url.hostname) || url.username || url.password || url.port) {\n      reject(new Error('source rejected'));\n      return;\n    }\n   \
+    \ const previous = CONDITIONAL.get(address);\n    const headers = {'Accept-Encoding':'identity', 'User-Agent':'Homepage-Information'};\n    if(previous?.etag)\
+    \ headers['If-None-Match']=previous.etag;\n    if(previous?.modified) headers['If-Modified-Since']=previous.modified;\n    const request = https.get(url, {headers},\
+    \ response => {\n      const chunks = [];\n      let length = 0;\n      if(response.statusCode===304 && previous) {response.resume();resolve(previous.body);return;}\n\
+    \      if (response.statusCode !== 200 || response.headers['content-encoding']) {\n        response.resume();\n        reject(new Error('response rejected'));\n\
+    \        return;\n      }\n      response.on('data', chunk => {\n        length += chunk.length;\n        if (length > maximum) request.destroy(new Error('size\
+    \ exceeded'));\n        else chunks.push(chunk);\n      });\n      response.on('error', reject);\n      response.on('end', () => {if(length>maximum)return;const\
+    \ body=Buffer.concat(chunks);if(address===FEED || address==='https://gihyo.jp/feed/rss2')CONDITIONAL.set(address,{body,etag:response.headers.etag,modified:response.headers['last-modified']});resolve(body);});\n\
+    \    });\n    const timer = setTimeout(() => request.destroy(new Error('deadline')), 7000);\n    request.on('close', () => clearTimeout(timer));\n    request.on('error',\
+    \ reject);\n  });\n}\n\n// 外部の文字列はHTMLとして扱わず、表示に必要な長さだけを残す。\nfunction plain(value, size = 200) {\n  const entities = {amp: '&', lt: '<', gt: '>', quot: '\"',\
+    \ apos: \"'\"};\n  const decoded = String(value || '').replaceAll('<![CDATA[', '').replaceAll(']]>', '').replace(/&(#x[0-9a-f]+|#\\d+|amp|lt|gt|quot|apos);/gi,\
+    \ (match, code) => {\n    if (!code.startsWith('#')) return entities[code.toLowerCase()];\n    const number = code[1].toLowerCase() === 'x' ? parseInt(code.slice(2),\
+    \ 16) : Number(code.slice(1));\n    return Number.isInteger(number) && number >= 32 && number <= 0x10ffff && !(number >= 0xd800 && number <= 0xdfff) ? String.fromCodePoint(number)\
+    \ : '';\n  });\n  // 内側のタグを除いた後に現れるタグも、先頭から一度の走査で取り除く。\n  const text = [], openings = [];\n  for (const ch of decoded) {\n    if (ch === '<') openings.push(text.length);\n\
+    \    if (ch === '>' && openings.length) text.length = openings.pop();\n    else text.push(ch);\n  }\n  return text.join('').slice(0, size);\n}\n\n// RSSの宣言を拒否し、リンク先を配信元に限定して5件だけ返す。\n\
+    function news(raw, source = '4Gamer') {\n  const text = raw.toString('utf8');\n  if (/<!DOCTYPE|<!ENTITY/i.test(text)) throw new Error('declaration rejected');\n\
+    \  const entries = [];\n  let start = -1;\n  for (const tag of text.matchAll(/<item\\b[^<>]*>|<\\/item>/gi)) {\n    if (tag[0][1] !== '/') {\n      if (start\
+    \ !== -1) throw Error('nested item');\n      start = tag.index + tag[0].length;\n    } else {\n      if (start === -1) throw Error('unexpected end');\n      entries.push(text.slice(start,\
+    \ tag.index));\n      start = -1;\n      if (entries.length === 5) break;\n    }\n  }\n  if (start !== -1) throw Error('incomplete item');\n  return entries.map(item\
+    \ => {\n    const field = name => plain(item.match(new RegExp('<' + name + '\\\\b[^<>]*>([\\\\s\\\\S]*?)</' + name + '>', 'i'))?.[1]);\n    const link = new URL(field('link'));\n\
+    \    if (link.protocol !== 'https:' || link.hostname !== (source==='gihyo.jp'?'gihyo.jp':'www.4gamer.net') || link.username || link.password || link.port) throw\
+    \ new Error('link rejected');\n    const date = new Date(field('pubDate') || field('dc:date'));\n    const candidate = item.match(/<img\\b[^<>]*\\bsrc=[\"'](https:\\\
+    /\\/www\\.4gamer\\.net\\/[^\"'\\s<>]+)[\"']/i)?.[1];\n    return {title: field('title'), url: link.href, date: Number.isFinite(+date) ? date.toISOString() : null,\
+    \ source, imageSource: source==='gihyo.jp'?null:candidate || null};\n  });\n}\n\n// 記事の画像だけを小さい応答に限って取得し、SVGや任意URLの中継を作らない。\nasync function illustratedNews(raw)\
+    \ {\n  return Promise.all(news(raw).map(async ({imageSource, ...item}) => {\n    let image = null;\n    if (imageSource) {\n      try {\n        const url = new\
+    \ URL(imageSource);\n        if (url.hostname !== 'www.4gamer.net' || url.search || url.hash) throw Error('image rejected');\n        const body = await fetchBounded(url.href,\
+    \ 131072);\n        const kind = body.subarray(0, 3).equals(Buffer.from([255, 216, 255])) ? 'jpeg' : body.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71,\
+    \ 13, 10, 26, 10])) ? 'png' : null;\n        if (kind) image = 'data:image/' + kind + ';base64,' + body.toString('base64');\n      } catch { /* 画像の失敗で記事の見出しを消さない。\
+    \ */ }\n    }\n    return {...item, image};\n  }));\n}\n\n// 日付の書式を確認し、公式CSVに載る祝日だけを採用する。\nfunction holidays(raw) {\n  const text = new TextDecoder('shift_jis',\
+    \ {fatal: true}).decode(raw);\n  const days = {};\n  for (const line of text.split(/\\r?\\n/).slice(1, 10000)) {\n    const match = line.match(/^(\\d{4})\\/(\\\
+    d{1,2})\\/(\\d{1,2}),([^,]{1,80})$/);\n    if (match) days[`${match[1]}-${match[2].padStart(2, '0')}-${match[3].padStart(2, '0')}`] = plain(match[4]);\n  }\n\
+    \  if (!Object.keys(days).length) throw new Error('empty calendar');\n  return days;\n}\n\n// 数値と配列長を限定し、外部APIの未使用フィールドを公開しない。\nfunction weather(raw) {\n  const\
+    \ data = JSON.parse(raw);\n  const numeric = value => typeof value === 'number' && Number.isFinite(value) ? value : null;\n  const current = {};\n  for (const\
+    \ name of ['temperature_2m', 'relative_humidity_2m', 'wind_speed_10m', 'weather_code', 'is_day']) current[name] = numeric(data.current?.[name]);\n  const daily\
+    \ = [];\n  for (let i = 0; i < Math.min(7, data.daily?.time?.length || 0); i++) {\n    const date = data.daily.time[i];\n    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date))\
+    \ throw new Error('date rejected');\n    const row = {date};\n    for (const name of ['temperature_2m_max', 'temperature_2m_min', 'precipitation_probability_max',\
+    \ 'weather_code']) row[name] = numeric(data.daily[name]?.[i]);\n    daily.push(row);\n  }\n  if (daily.length !== 7) throw new Error('incomplete forecast');\n\
+    \  return {current, daily};\n}\n\n// 同時取得を1つにまとめ、失敗時は最後の成功値と古いことを返す。\nasync function cached(name, address, parse, ttl) {\n  const entry = CACHE.get(name) || {value:\
+    \ null, at: 0, pending: null};\n  CACHE.set(name, entry);\n  if (Date.now() - (entry.attempt || entry.at) < ttl) return {value: entry.value, at: entry.at, stale:\
+    \ !!entry.failed};\n  if (!entry.pending) {entry.attempt=Date.now();entry.pending = fetchBounded(address).then(async raw => {\n    entry.failed=false;\n    entry.value\
+    \ = await parse(raw);\n    entry.at = Date.now();\n    return {value: entry.value, at: entry.at, stale: false};\n  }).catch(() => {entry.failed=true;return {value:entry.value,at:entry.at\
+    \ || null,stale:true};}).finally(() => {entry.pending = null;});}\n  return entry.pending;\n}\n\n// 配信元ごとの枠を確保し、一方が欠けた場合は残る配信元で補う。\nfunction combineNews(game,\
+    \ technology, choice='both') {\n  const a=choice==='gihyo'?[]:game, b=choice==='4gamer'?[]:technology;\n  const selected=[...a.slice(0,choice==='both'?3:5),...b.slice(0,choice==='both'?2:5)];\n\
+    \  for(const item of [...a,...b]) if(selected.length<5&&!selected.includes(item))selected.push(item);\n  return selected.sort((x,y)=>(Date.parse(y.date)||0)-(Date.parse(x.date)||0));\n\
+    }\n// 指定された配信元のニュースをまとめる。\nasync function newsResult(choice='both') {\n  const empty={value:[],at:null,stale:false};\n  const [game,it]=await Promise.all([\n\
+    \    choice==='gihyo'?empty:cached(FEED,FEED,illustratedNews,1800000),\n    choice==='4gamer'?empty:cached('gihyo','https://gihyo.jp/feed/rss2',raw=>news(raw,'gihyo.jp').map(({imageSource,...item})=>({...item,image:null})),1800000)\n\
+    \  ]);\n  const available = (game.value?.length && !game.stale) || (it.value?.length && !it.stale);\n  return {value:combineNews(available&&game.stale?[]:game.value||[],available&&it.stale?[]:it.value||[],choice),at:Math.max(game.at||0,it.at||0)||null,stale:game.stale||it.stale};\n\
+    }\n\n// URL入力を受け取らず、公開可能な3種類の情報だけを提供する。\nfunction createServer(configuration, selection = () => 'both') {\n  const routesForLocation = () => {\n  const {latitude,\
+    \ longitude} = typeof configuration === 'function' ? configuration() : configuration;\n  if (!Number.isFinite(latitude) || Math.abs(latitude) > 90 || !Number.isFinite(longitude)\
+    \ || Math.abs(longitude) > 180) throw new Error('location invalid');\n  const forecast = new URL('https://api.open-meteo.com/v1/forecast');\n  forecast.search\
+    \ = new URLSearchParams({latitude, longitude, timezone: 'auto', wind_speed_unit: 'ms', forecast_days: 7,\n    current: 'temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code,is_day',\n\
+    \    daily: 'temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code'}).toString();\n  const routes = {'/information/weather': [forecast.href,\
+    \ weather, 1800000], '/information/news': [FEED, illustratedNews, 1800000], '/information/holidays': [HOLIDAYS, holidays, 86400000]};\n  return routes;\n  };\n\
+    \  routesForLocation();\n  const server = http.createServer(async (request, response) => {\n    const routes = routesForLocation();\n    response.setHeader('X-Content-Type-Options',\
+    \ 'nosniff');\n    response.setHeader('Cache-Control', 'no-store');\n    if (!['GET', 'HEAD'].includes(request.method) || !Object.hasOwn(routes, request.url))\
+    \ {\n      response.writeHead(404, {'Content-Type': 'text/plain'});\n      response.end('Not found');\n      return;\n    }\n    const [address, parse, ttl] =\
+    \ routes[request.url];\n    const body = JSON.stringify(request.url==='/information/news'?await newsResult(selection()):await cached(address,address,parse,ttl));\n\
+    \    response.writeHead(200, {'Content-Type': 'application/json; charset=utf-8'});\n    response.end(request.method === 'HEAD' ? '' : body);\n  });\n  const refresh\
+    \ = () => Promise.all([newsResult(selection()),...Object.entries(routesForLocation()).filter(([key])=>key!=='/information/news').map(([, [address,parse,ttl]])=>cached(address,address,parse,ttl))]);\n\
+    \  const timer = setInterval(() => refresh().catch(() => {}), 1800000);\n  server.once('listening', () => refresh().catch(() => {}));\n  server.once('close',\
+    \ () => clearInterval(timer));\n  server.requestTimeout = 10000; server.headersTimeout = 5000; server.maxHeadersCount = 30;\n  return server;\n}\n\nmodule.exports\
+    \ = {combineNews, newsResult, news, holidays, weather, plain, createServer, fetchBounded, illustratedNews};\nif (require.main === module) {\n  const config =\
+    \ JSON.parse(fs.readFileSync('/configuration/location.json', 'utf8'));\n  const server = createServer(config);\n  server.requestTimeout = 10000;\n  server.headersTimeout\
+    \ = 5000;\n  server.maxHeadersCount = 30;\n  server.listen(9000, '0.0.0.0');\n}\n"
+  link-status.cjs: "/*\n######################################################################################################################################################\n\
+    # ファイル   : link-status.cjs\n#\n# ----------------------------------------------------------------------------------------------------------------------------------------------------\n\
+    # 【修正履歴】\n# V-001      : 2027/01/09                 Gamer-Iris   新規作成\n#\n######################################################################################################################################################\n\
+    */\nconst http = require('node:http');\nconst https = require('node:https');\n\n// 本文とLocationを読まず、設定済み宛先へ認証なしのGETを送る。\nfunction probe(target, allowed = require('./probe-targets.json'))\
+    \ {\n  return new Promise(resolve => {\n    // 配備時に固定した宛先と証明書の検証方法を一組で照合する。\n    const endpoint = allowed.find(item => item.url === target.url && (item.noTlsVerify\
+    \ === true) === (target.noTlsVerify === true));\n    if (!endpoint) throw Error('target rejected');\n    const url = new URL(endpoint.url);\n    if (!['http:',\
+    \ 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) throw Error('target rejected');\n    const request = (url.protocol\
+    \ === 'https:' ? https : http).get(url, {\n      headers: {'User-Agent': 'Homepage-Link-Status/1.0', 'Accept': '*/*'},\n      rejectUnauthorized: endpoint.noTlsVerify\
+    \ !== true\n    }, response => {\n      const code = response.statusCode;\n      response.destroy();\n      resolve(code);\n    });\n    const timer = setTimeout(()\
+    \ => request.destroy(), 5000);\n    request.on('error', () => resolve(null));\n    request.on('close', () => clearTimeout(timer));\n  });\n}\n\n// 応答コードと例外設定から稼働状態を判定する。\n\
+    function classify(code, exception = []) {\n  if (code === 404 || code === 410 || code === null) return 'down';\n  if ((code >= 200 && code < 400) || [401, 403,\
+    \ 429].includes(code) || exception.includes(code)) return 'up';\n  return 'down';\n}\n\nmodule.exports = {probe, classify};\n"
+  public-probe.cjs: "/*\n######################################################################################################################################################\n\
+    # ファイル   : public-probe.cjs\n#\n# ----------------------------------------------------------------------------------------------------------------------------------------------------\n\
+    # 【修正履歴】\n# V-001      : 2027/01/09                 Gamer-Iris   新規作成\n#\n######################################################################################################################################################\n\
+    */\nconst dns = require('node:dns').promises;\nconst net = require('node:net');\nconst https = require('node:https');\n\n// 接続先のIPアドレスが公開範囲にあるかを調べる。\nfunction\
+    \ publicAddress(address) {\n  if (net.isIP(address) === 4) {\n    const [a, b, c] = address.split('.').map(Number);\n    return !(a === 0 || a === 10 || a ===\
+    \ 127 || a >= 224 || (a === 100 && b >= 64 && b <= 127) ||\n      (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && (b === 168 ||\
+    \ b === 0 || (b === 88 && c === 99))) ||\n      (a === 198 && (b === 18 || b === 19 || (b === 51 && c === 100))) || (a === 203 && b === 0 && c === 113));\n  }\n\
+    \  // IPv4を埋め込んだ形式と予約範囲を通さず、通常のglobal unicastに限定する。\n  if (net.isIP(address) !== 6 || address.includes('.')) return false;\n  const pieces = address.toLowerCase().split('::');\n\
+    \  const left = pieces[0] ? pieces[0].split(':') : [], right = pieces[1] ? pieces[1].split(':') : [];\n  const parts = pieces.length === 1 ? left : [...left,\
+    \ ...Array(8 - left.length - right.length).fill('0'), ...right];\n  const first = parseInt(parts[0], 16), second = parseInt(parts[1], 16);\n  return first >=\
+    \ 0x2000 && first <= 0x3fff && first !== 0x2002 && !(first === 0x2001 && (second < 0x200 || second === 0xdb8)) && !(first === 0x3fff && second < 0x1000);\n}\n\
+    \n// 全回答を検査して選んだIPへ固定し、転送は追わず内部へ接続しない。\nasync function publicProbe(address, {lookup = dns.lookup, get = https.get} = {}) {\n  let url;\n  try {url = new URL(address);}\
+    \ catch {return {excluded:true};}\n  if (url.protocol !== 'https:' || url.username || url.password || (url.port && url.port !== '443')) return {excluded:true};\n\
+    \  const hostname = url.hostname.replace(/^\\[|\\]$/g, '');\n  let answers;\n  let deadline;\n  try {answers = net.isIP(hostname) ? [{address:hostname, family:net.isIP(hostname)}]\
+    \ : await Promise.race([\n    lookup(hostname, {all:true, verbatim:true}), new Promise((_, reject) => {deadline = setTimeout(() => reject(Error('DNS timeout')),\
+    \ 5000);})\n  ]);}\n  catch {return {code:null};}\n  finally {clearTimeout(deadline);}\n  if (!answers.length || answers.some(row => !publicAddress(row.address)))\
+    \ return {excluded:true};\n  const selected = answers[0];\n  return new Promise(resolve => {\n    const request = get(url, {agent:false, headers:{'User-Agent':'Homepage-Link-Status/1.0'},\n\
+    \      lookup:(_host, options, callback) => options.all ? callback(null, [selected]) : callback(null, selected.address, selected.family)}, response => {\n   \
+    \   response.destroy(); resolve({code:response.statusCode});\n    });\n    const timer = setTimeout(() => request.destroy(), 5000);\n    request.on('error', ()\
+    \ => resolve({code:null}));\n    request.on('close', () => clearTimeout(timer));\n  });\n}\nmodule.exports = {publicAddress, publicProbe};\n"
+  public-view.cjs: "/*\n######################################################################################################################################################\n\
+    # ファイル   : public-view.cjs\n#\n# ----------------------------------------------------------------------------------------------------------------------------------------------------\n\
+    # 【修正履歴】\n# V-001      : 2027/01/09                 Gamer-Iris   新規作成\n#\n######################################################################################################################################################\n\
+    */\nconst http = require('node:http');\nconst {fontFile} = require('./font-files.cjs');\n\n// 選択中の画像と表示値だけを返し、管理用の状態や内部監視先を渡さない。\nfunction createPublicServer({store,\
+    \ images, defaults, settingsOrigin, status}) {\n  const server = http.createServer((request, response) => {\n    response.setHeader('Cache-Control', 'no-store');\
+    \ response.setHeader('X-Content-Type-Options', 'nosniff');\n    if (!['GET', 'HEAD'].includes(request.method)) {response.writeHead(405); response.end(); return;}\n\
+    \    let body, type = 'application/json; charset=utf-8';\n    const font = fontFile(request.url);\n    if (font) {body = font.body; type = font.type;}\n    else\
+    \ if (request.url === '/information/config') {\n      const current = store.read();\n      if (current.background === 'uploaded' && !images.exists()) current.background\
+    \ = defaults.background;\n      body = JSON.stringify({...current, location:{name:current.location.name}, settingsURL:settingsOrigin});\n    } else if (request.url\
+    \ === '/information/status') body = JSON.stringify(status().map(row =>\n      row.checkedAt && Date.now() - Date.parse(row.checkedAt) > 600000 ? {id:row.id, state:'unknown',\
+    \ checkedAt:null} : row));\n    else if (request.url === '/information/background') {body = images.selected(); type = 'image/webp';}\n    else if (['/images/starlit-lake.webp',\
+    \ '/images/flame-warrior.webp'].includes(request.url)) {\n      const selected = store.read().background;\n      if (request.url === '/images/' + selected + '.webp')\
+    \ body = images.builtin(selected);\n      type = 'image/webp';\n    }\n    if (!body) {response.writeHead(404); response.end(); return;}\n    response.writeHead(200,\
+    \ {'Content-Type':type}); response.end(request.method === 'HEAD' ? '' : body);\n  });\n  server.requestTimeout = 10000; server.headersTimeout = 5000; server.maxHeadersCount\
+    \ = 30;\n  return server;\n}\nmodule.exports = {createPublicServer};\n"
+  runtime.cjs: "/*\n######################################################################################################################################################\n\
+    # ファイル   : runtime.cjs\n#\n# ----------------------------------------------------------------------------------------------------------------------------------------------------\n\
+    # 【修正履歴】\n# V-001      : 2027/01/09                 Gamer-Iris   新規作成\n#\n######################################################################################################################################################\n\
+    */\nconst fs = require('node:fs');\nconst path = require('node:path');\nconst {createPublicServer} = require('./public-view.cjs');\nconst {createRequire} = require('node:module');\n\
+    const {createStore} = require('./settings-store.cjs');\nconst {validateDisplay} = require('./settings-schema.cjs');\nconst {createAuth} = require('./settings-auth.cjs');\n\
+    const {createAccessVerification} = require('./access-keys.cjs');\nconst {createSettingsServer} = require('./settings-server.cjs');\nconst {createBackgroundStore}\
+    \ = require('./background-store.cjs');\nconst {publicProbe} = require('./public-probe.cjs');\nconst {probe, classify} = require('./link-status.cjs');\nconst information\
+    \ = require('./information.cjs');\n\n// 登録済みのリンクから監視先を決める。\nfunction fixedTarget(config, link) {\n  return (config.routeTargets || []).find(target => new URL(target.link).hostname\
+    \ === new URL(link.url).hostname)\n    || config.targets.find(target => target.id === link.id && target.link === link.url);\n}\n\n// 閲覧者が増えてもリンクの確認は同時に4件までにする。\n\
+    function scanner(config, store, checkTarget = probe, sleep = ms => new Promise(resolve => setTimeout(resolve, ms))) {\n  let results = [], running = false;\n\
+    \  const scan = async () => {\n    if (running) return; running = true;\n    try {\n      const connected = await checkTarget({url:config.connector}) === 200;\n\
+    \      const links = store.read().links, next = [];\n      for (let index = 0; index < links.length; index += 4) {\n        next.push(...await Promise.all(links.slice(index,\
+    \ index + 4).map(async link => {\n          if (!link.url) return {id:link.id, state:'unknown', checkedAt:null};\n          const fixed = fixedTarget(config,\
+    \ link);\n          const check = async () => {\n            if (fixed) return fixed.requiresConnector && !connected ? 'down' : classify(await checkTarget(fixed));\n\
+    \            const result = await publicProbe(link.url);\n            return result.excluded ? 'unknown' : classify(result.code);\n          };\n          let\
+    \ state = await check();\n          if (state === 'down') {await sleep(5000); state = await check();}\n          return {id:link.id, state, checkedAt:new Date().toISOString()};\n\
+    \        })));\n      }\n      results = next;\n    } finally {running = false;}\n  };\n  return {scan, status:() => results};\n}\n\n// 設定を読み、情報配信と設定用のサービスを起動する。\n\
+    function start(configuration = '/configuration/runtime.json', directory = '/data') {\n  const config = JSON.parse(fs.readFileSync(configuration, 'utf8'));\n \
+    \ const store = createStore(directory, config.display, value => validateDisplay(value, config.icons, config.groups), value => {\n    if (value.background ===\
+    \ 'uploaded' && !fs.existsSync(path.join(directory, '1.webp'))) value.background = config.display.background;\n    return value;\n  });\n  const auth = createAuth(directory,\
+    \ () => ({passwordHash:fs.readFileSync('/credentials/password-hash', 'utf8').trim(), sessionKey:fs.readFileSync('/credentials/session-key', 'utf8').trim()}));\n\
+    \  const access = createAccessVerification(() => JSON.parse(fs.readFileSync('/access/access.json', 'utf8')));\n  const images = createBackgroundStore(directory,\
+    \ store, async bytes => {\n    const appRequire = createRequire('/app/server.js');\n    const nextRequire = createRequire(appRequire.resolve('next/package.json'));\n\
+    \    const sharp = nextRequire('sharp');\n    const {info} = await sharp(bytes, {failOn:'warning', limitInputPixels:6553600}).raw().toBuffer({resolveWithObject:true});\n\
+    \    return {width:info.width, height:info.height};\n  }, config.display.background);\n  images.builtin = name => {\n    if (!['starlit-lake', 'flame-warrior'].includes(name))\
+    \ throw Error('background rejected');\n    return fs.readFileSync('/assets/' + name + '.webp');\n  };\n  const page = route => {\n    const [file, type] = {'/':['settings.html',\
+    \ 'text/html; charset=utf-8'], '/settings.js':['settings.js', 'text/javascript; charset=utf-8'], '/image-transfer.js':['image-transfer.js', 'text/javascript;\
+    \ charset=utf-8'], '/settings.css':['settings.css', 'text/css; charset=utf-8']}[route];\n    return {body:fs.readFileSync(path.join(__dirname, file)), type};\n\
+    \  };\n  const geocode = async input => {\n    if (!input || Object.keys(input).join(',') !== 'name' || typeof input.name !== 'string' || !input.name.trim() ||\
+    \ input.name.length > 60) throw Error('location rejected');\n    const url = new URL('https://geocoding-api.open-meteo.com/v1/search');\n    url.search = new\
+    \ URLSearchParams({name:input.name, count:'5', language:'ja', format:'json'}).toString();\n    const response = JSON.parse(await information.fetchBounded(url.href));\n\
+    \    return (response.results || []).slice(0, 5).map(item => {\n      if (!Number.isFinite(item.latitude) || !Number.isFinite(item.longitude)) throw Error('location\
+    \ rejected');\n      return {name:information.plain([item.name, item.admin1, item.country].filter(Boolean).join(' / '), 60), latitude:item.latitude, longitude:item.longitude};\n\
+    \    });\n  };\n  const settings = createSettingsServer({origin:config.settingsOrigin, access, auth, store, defaults:config.display, page, geocode, images, icons:config.icons,\
+    \ groups:config.groups});\n  const {scan, status} = scanner(config, store);\n  const publicServer = createPublicServer({store, images, defaults:config.display,\
+    \ settingsOrigin:config.settingsOrigin, status});\n  const info = information.createServer(() => store.read().location, () => store.read().newsFeed);\n  info.listen(9000,\
+    \ '0.0.0.0'); publicServer.listen(9001, '0.0.0.0'); settings.listen(9002, '0.0.0.0');\n  scan().catch(() => {}); const timer = setInterval(() => scan().catch(()\
+    \ => {}), 300000);\n  return {close() {clearInterval(timer); for (const server of [info, publicServer, settings]) server.close();}};\n}\nmodule.exports = {start,\
+    \ fixedTarget, scanner};\nif (require.main === module) start();\n"
+  settings-auth.cjs: "/*\n######################################################################################################################################################\n\
+    # ファイル   : settings-auth.cjs\n#\n# ----------------------------------------------------------------------------------------------------------------------------------------------------\n\
+    # 【修正履歴】\n# V-001      : 2027/01/09                 Gamer-Iris   新規作成\n#\n######################################################################################################################################################\n\
+    */\nconst crypto = require('node:crypto');\nconst fs = require('node:fs');\nconst path = require('node:path');\nconst {atomic} = require('./settings-store.cjs');\n\
+    \n// 二つの値を照合する。\nfunction same(left, right) {\n  const a = Buffer.from(left), b = Buffer.from(right);\n  return a.length === b.length && crypto.timingSafeEqual(a,\
+    \ b);\n}\n\n// 署名鍵は管理したteamの公開鍵だけを受け取り、token内のURLを参照しない。\nfunction verifyAccess(token, {issuer, audience, keys, now = Date.now()}) {\n  if (typeof token !== 'string'\
+    \ || token.length > 16384) throw Error('Access required');\n  const parts = token.split('.');\n  if (parts.length !== 3 || parts.some(part => !/^[A-Za-z0-9_-]+$/.test(part)))\
+    \ throw Error('Access required');\n  const header = JSON.parse(Buffer.from(parts[0], 'base64url'));\n  const claims = JSON.parse(Buffer.from(parts[1], 'base64url'));\n\
+    \  if (header.alg !== 'RS256' || header.crit || header.jku || header.jwk || header.x5u) throw Error('Access required');\n  const key = keys.find(item => item.kid\
+    \ === header.kid && item.kty === 'RSA' && (!item.use || item.use === 'sig'));\n  if (!key || !crypto.verify('RSA-SHA256', Buffer.from(parts[0] + '.' + parts[1]),\n\
+    \    crypto.createPublicKey({key, format:'jwk'}), Buffer.from(parts[2], 'base64url'))) throw Error('Access required');\n  const audiences = Array.isArray(claims.aud)\
+    \ ? claims.aud : [claims.aud];\n  if (claims.iss !== issuer || !audiences.includes(audience) || typeof claims.sub !== 'string' || !claims.sub || claims.sub.length\
+    \ > 256 ||\n    !Number.isFinite(claims.exp) || claims.exp * 1000 <= now || !Number.isFinite(claims.iat) || claims.iat * 1000 > now ||\n    (claims.nbf !== undefined\
+    \ && (!Number.isFinite(claims.nbf) || claims.nbf * 1000 > now))) throw Error('Access required');\n  return claims.sub;\n}\n\n// 入力したパスワードを保存済みの検証情報と照合する。\nfunction\
+    \ passwordMatches(value, stored) {\n  if (typeof value !== 'string' || value.length > 1024) return false;\n  const [scheme, salt, digest] = stored.split('$');\n\
+    \  if (scheme !== 'scrypt' || !/^[a-f0-9]{32}$/.test(salt) || !/^[a-f0-9]{128}$/.test(digest)) throw Error('password configuration rejected');\n  return same(crypto.scryptSync(value,\
+    \ Buffer.from(salt, 'hex'), 64, {N:32768, r:8, p:1, maxmem:67108864}), Buffer.from(digest, 'hex'));\n}\n\n// 永続化する状態には失敗回数と時刻だけを保存し、入力したパスワードを残さない。\nfunction\
+    \ createAuth(directory, credentials, now = Date.now) {\n  fs.mkdirSync(directory, {recursive:true, mode:0o700});\n  const file = path.join(directory, 'authentication.json');\n\
+    \  const credential = () => {\n    const value = credentials();\n    if (!/^[a-f0-9]{64}$/.test(value.sessionKey)) throw Error('session configuration rejected');\n\
+    \    return value;\n  };\n  const read = () => {\n    try {\n      const state = JSON.parse(fs.readFileSync(file, 'utf8'));\n      if (!state.sessions || !state.failures)\
+    \ throw Error('authentication state rejected');\n      return state;\n    } catch (error) {\n      if (error.code !== 'ENOENT') throw Error('authentication state\
+    \ unavailable');\n      return {sessions:{}, failures:{}};\n    }\n  };\n  const owner = sub => crypto.createHash('sha256').update(sub).digest('hex');\n  const\
+    \ revision = value => crypto.createHash('sha256').update(value.passwordHash + value.sessionKey).digest('hex');\n  const cookie = value => '__Host-homepage=' +\
+    \ value + '; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=43200';\n  return {\n    login(sub, password) {\n      const state = read(), key = owner(sub),\
+    \ secret = credential(), timestamp = now();\n      const failure = state.failures[key] || {count:0, until:0};\n      if (timestamp < failure.until) return null;\n\
+    \      if (!passwordMatches(password, secret.passwordHash)) {\n        failure.count++;\n        failure.until = timestamp + (failure.count < 5 ? 0 : Math.min(3600000,\
+    \ 30000 * 2 ** Math.min(10, failure.count - 5)));\n        state.failures[key] = failure; atomic(file, state); return null;\n      }\n      delete state.failures[key];\n\
+    \      for (const [id, row] of Object.entries(state.sessions)) if (timestamp - row.last >= 1800000 || timestamp - row.created >= 43200000) delete state.sessions[id];\n\
+    \      if (Object.keys(state.sessions).length >= 100) throw Error('session limit');\n      const id = crypto.randomBytes(32).toString('hex'), csrf = crypto.randomBytes(32).toString('hex');\n\
+    \      state.sessions[id] = {owner:key, created:timestamp, last:timestamp, revision:revision(secret), csrf};\n      atomic(file, state);\n      const signature\
+    \ = crypto.createHmac('sha256', Buffer.from(secret.sessionKey, 'hex')).update(id).digest('hex');\n      return {cookie:cookie(id + '.' + signature), csrf};\n\
+    \    },\n    session(sub, token, csrf = null) {\n      if (typeof token !== 'string' || !/^[a-f0-9]{64}\\.[a-f0-9]{64}$/.test(token)) return null;\n      const\
+    \ [id, signature] = token.split('.'), secret = credential();\n      const expected = crypto.createHmac('sha256', Buffer.from(secret.sessionKey, 'hex')).update(id).digest('hex');\n\
+    \      if (!same(signature, expected)) return null;\n      const state = read(), row = state.sessions[id], timestamp = now();\n      if (!row || row.owner !==\
+    \ owner(sub) || row.revision !== revision(secret) || timestamp - row.last >= 1800000 || timestamp - row.created >= 43200000 ||\n        (csrf !== null && !same(String(csrf),\
+    \ row.csrf))) return null;\n      row.last = timestamp; atomic(file, state);\n      return {id, csrf:row.csrf};\n    },\n    logout(sub, token, csrf) {\n    \
+    \  const session = this.session(sub, token, csrf);\n      if (!session) return null;\n      const state = read(); delete state.sessions[session.id]; atomic(file,\
+    \ state);\n      return '__Host-homepage=; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=0';\n    }\n  };\n}\nmodule.exports = {verifyAccess, passwordMatches,\
+    \ createAuth};\n"
+  settings-schema.cjs: "/*\n######################################################################################################################################################\n\
+    # ファイル   : settings-schema.cjs\n#\n# ----------------------------------------------------------------------------------------------------------------------------------------------------\n\
+    # 【修正履歴】\n# V-001      : 2027/01/09                 Gamer-Iris   新規作成\n#\n######################################################################################################################################################\n\
+    */\n// 許可した項目だけを持つことを確認する。\nfunction exact(value, keys) {\n  if (!value || Array.isArray(value) || typeof value !== 'object' || Object.keys(value).sort().join(',')\
+    \ !== [...keys].sort().join(',')) throw Error('fields rejected');\n}\n// 文字列の種類と長さを確認する。\nfunction text(value, maximum) {\n  if (typeof value !== 'string' ||\
+    \ !value.trim() || value.length > maximum || /[<>\\x00-\\x1f\\x7f]/.test(value)) throw Error('text rejected');\n}\n// 表示に使うURLが許可された形式かを確認する。\nfunction safeURL(value)\
+    \ {\n  if (value === '') return;\n  if (typeof value !== 'string' || value.length > 2048 || /[\\\\\\x00-\\x20\\x7f]/.test(value)) throw Error('URL rejected');\n\
+    \  const parsed = new URL(value);\n  if (!['http:', 'https:'].includes(parsed.protocol) || !parsed.hostname || parsed.username || parsed.password) throw Error('URL\
+    \ rejected');\n  for (const key of parsed.searchParams.keys()) if (/password|secret|token|api.?key|authorization|credential/i.test(key)) throw Error('URL rejected');\n\
+    }\n\n// 表示だけを許可し、公開経路・認証・任意のHTMLやCSSを設定値に入れない。\nfunction validateDisplay(value, icons, groups) {\n  if (value && value.font === undefined) value.font = 'noto';\n\
+    \  if (!['noto', 'maru', 'game', 'story', 'dot', 'system'].includes(value?.font)) throw Error('font rejected');\n  exact(value, ['font', 'title', 'subtitle',\
+    \ 'background', 'positionDesktop', 'positionMobile', 'darkness', 'location', 'timezone', 'refreshMinutes', 'newsFeed', 'links']);\n  text(value.title, 100); text(value.subtitle,\
+    \ 100);\n  if (!['starlit-lake', 'flame-warrior', 'uploaded'].includes(value.background)) throw Error('background rejected');\n  for (const key of ['positionDesktop',\
+    \ 'positionMobile']) if (!['center', 'top', 'bottom', 'left', 'right'].includes(value[key])) throw Error('position rejected');\n  if (!Number.isFinite(value.darkness)\
+    \ || value.darkness < 0 || value.darkness > 80) throw Error('darkness rejected');\n  exact(value.location, ['name', 'latitude', 'longitude']); text(value.location.name,\
+    \ 60);\n  for (const [key, limit] of [['latitude', 90], ['longitude', 180]]) if (!Number.isFinite(value.location[key]) || Math.abs(value.location[key]) > limit)\
+    \ throw Error('location rejected');\n  if (typeof value.timezone !== 'string' || value.timezone.length > 80) throw Error('timezone rejected');\n  new Intl.DateTimeFormat('ja',\
+    \ {timeZone:value.timezone}).format();\n  if (!Number.isInteger(value.refreshMinutes) || value.refreshMinutes < 0 || value.refreshMinutes > 1440) throw Error('interval\
+    \ rejected');\n  if (!['both','4gamer','gihyo'].includes(value.newsFeed)) throw Error('feed rejected');\n  if (!Array.isArray(value.links) || value.links.length\
+    \ > 100) throw Error('links rejected');\n  const identities = new Set();\n  for (const link of value.links) {\n    exact(link, ['id', 'name', 'url', 'group',\
+    \ 'icon', 'visible']);\n    if (typeof link.id !== 'string' || !/^[a-z][a-z0-9-]{0,39}$/.test(link.id) || identities.has(link.id)) throw Error('identity rejected');\n\
+    \    identities.add(link.id); text(link.name, 60); safeURL(link.url);\n    if (!groups.includes(link.group) || !icons.includes(link.icon) || typeof link.visible\
+    \ !== 'boolean') throw Error('link rejected');\n  }\n}\nmodule.exports = {validateDisplay, safeURL};\n"
+  settings-server.cjs: "/*\n######################################################################################################################################################\n\
+    # ファイル   : settings-server.cjs\n#\n# ----------------------------------------------------------------------------------------------------------------------------------------------------\n\
+    # 【修正履歴】\n# V-001      : 2027/01/09                 Gamer-Iris   新規作成\n#\n######################################################################################################################################################\n\
+    */\nconst http = require('node:http');\nconst {fontFile} = require('./font-files.cjs');\n\n// 要求の本文を上限まで読み取る。\nfunction body(request, maximum = 65536) {\n  return\
+    \ new Promise((resolve, reject) => {\n    const chunks = []; let length = 0;\n    request.on('data', chunk => {\n      length += chunk.length;\n      if (length\
+    \ > maximum) {reject(Error('body limit')); request.destroy();}\n      else chunks.push(chunk);\n    });\n    request.on('error', reject);\n    request.on('end',\
+    \ () => {try {resolve(JSON.parse(Buffer.concat(chunks)));} catch {reject(Error('invalid JSON'));}});\n  });\n}\n\n// 全要求でAccessを先に検証し、設定の読み取りにもパスワードのsessionを要求する。\n\
+    function createSettingsServer({origin, access, auth, store, defaults, page, geocode, images, icons = [], groups = []}) {\n  const limits = new Map();\n  // ログインでは認証だけを行い、設定の操作には進まない。\n\
+    \  async function login(request, response, send, sub) {\n    const input = await body(request, 4096);\n    if (!input || Object.keys(input).join(',') !== 'password'\
+    \ || typeof input.password !== 'string') throw Error('input rejected');\n    const result = auth.login(sub, input.password);\n    if (!result) {send(401, {error:'確認できませんでした。時間を置いて試してください'});\
+    \ return;}\n    response.setHeader('Set-Cookie', result.cookie);\n    send(200, {csrf:result.csrf});\n  }\n  const beforeSession = new Map([\n    ['POST /api/login',\
+    \ login],\n    ['GET /api/appearance', (_request, _response, send) => send(200, {font:store.read().font || 'noto'})]\n  ]);\n  const server = http.createServer(async\
+    \ (request, response) => {\n    response.setHeader('Cache-Control', 'no-store');\n    response.setHeader('X-Content-Type-Options', 'nosniff');\n    response.setHeader('Referrer-Policy',\
+    \ 'no-referrer');\n    response.setHeader('Content-Security-Policy', \"default-src 'self'; img-src 'self' blob: data:; style-src 'self'; script-src 'self'; connect-src\
+    \ 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'\");\n    const send = (code, value) => {response.writeHead(code, {'Content-Type':'application/json;\
+    \ charset=utf-8'}); response.end(JSON.stringify(value));};\n    try {\n      const sub = await access(request.headers['cf-access-jwt-assertion']);\n      const\
+    \ now = Date.now();\n      for (const [key, row] of limits) if (row.until <= now) limits.delete(key);\n      if (limits.size > 1000) {send(429, {error:'しばらく待ってください'});\
+    \ return;}\n      const rate = limits.get(sub) || {count:0, until:now + 60000};\n      rate.count++; limits.set(sub, rate);\n      if (rate.count > 60) {send(429,\
+    \ {error:'しばらく待ってください'}); return;}\n      if (request.headers.host !== new URL(origin).host) {send(403, {error:'接続先を確認してください'}); return;}\n      const mutation\
+    \ = request.method === 'POST';\n      if (mutation && (request.headers.origin !== origin || request.headers['content-type'] !== 'application/json' ||\n      \
+    \  (request.headers['sec-fetch-site'] && request.headers['sec-fetch-site'] !== 'same-origin'))) {\n        send(403, {error:'同じ設定画面から操作してください'}); return;\n  \
+    \    }\n      const font = request.method === 'GET' ? fontFile(request.url) : null;\n      if (font) {response.writeHead(200, {'Content-Type':font.type}); response.end(font.body);\
+    \ return;}\n      const entry = beforeSession.get(request.method + ' ' + request.url);\n      if (entry) {await entry(request, response, send, sub); return;}\n\
+    \      if (request.method === 'GET' && ['/', '/settings.js', '/image-transfer.js', '/settings.css'].includes(request.url)) {\n        const item = page(request.url);\n\
+    \        response.writeHead(200, {'Content-Type':item.type}); response.end(item.body); return;\n      }\n      const token = (request.headers.cookie || '').split(';').map(value\
+    \ => value.trim()).find(value => value.startsWith('__Host-homepage='))?.slice(16);\n      const session = auth.session(sub, token, mutation ? request.headers['x-csrf-token']\
+    \ || '' : null);\n      if (!session) {send(401, {error:'パスワードを確認してください'}); return;}\n      if (request.method === 'GET' && ['/api/background-preview', '/api/background/starlit-lake',\
+    \ '/api/background/flame-warrior'].includes(request.url)) {\n        const image = request.url === '/api/background-preview' ? images.preview() : images.builtin(request.url.split('/').at(-1));\n\
+    \        response.writeHead(200, {'Content-Type':'image/webp'}); response.end(image); return;\n      }\n      if (request.method === 'GET' && request.url ===\
+    \ '/api/config') {\n        const {current, warning} = store.inspect();\n        send(200, {current, warning, defaults, csrf:session.csrf, uploaded:images.exists(),\
+    \ icons, groups}); return;\n      }\n      if (!mutation) {send(404, {error:'見つかりません'}); return;}\n      const input = await body(request, request.url === '/api/background'\
+    \ ? 2800000 : 65536);\n      if (['/api/save', '/api/reset', '/api/undo', '/api/background', '/api/background/delete'].includes(request.url)) {\n        const\
+    \ {warning} = store.inspect();\n        if (warning) {send(409, {error:warning}); return;}\n      }\n      let result;\n      switch (request.url) {\n       \
+    \ case '/api/save': result = store.save(input); break;\n        case '/api/undo': result = store.undo(); break;\n        case '/api/reset': result = store.reset();\
+    \ break;\n        case '/api/preview': store.validate(input); result = input; break;\n        case '/api/geocode': result = await geocode(input); break;\n   \
+    \     case '/api/background': result = await images.replace(input); break;\n        case '/api/background/delete': result = images.remove(); break;\n        case\
+    \ '/api/logout': response.setHeader('Set-Cookie', auth.logout(sub, token, session.csrf)); result = {}; break;\n        default: send(404, {error:'見つかりません'});\
+    \ return;\n      }\n      send(200, {value:result});\n    } catch {\n      if (!response.headersSent && !response.destroyed) send(403, {error:'確認または保存に失敗しました。現在の設定は画面を開き直して確認してください'});\n\
+    \    }\n  });\n  server.requestTimeout = 15000;\n  server.headersTimeout = 5000;\n  server.maxHeadersCount = 40;\n  return server;\n}\nmodule.exports = {createSettingsServer};\n"
+  settings-store.cjs: "/*\n######################################################################################################################################################\n\
+    # ファイル   : settings-store.cjs\n#\n# ----------------------------------------------------------------------------------------------------------------------------------------------------\n\
+    # 【修正履歴】\n# V-001      : 2027/01/09                 Gamer-Iris   新規作成\n#\n######################################################################################################################################################\n\
+    */\nconst fs = require('node:fs');\nconst path = require('node:path');\nconst crypto = require('node:crypto');\n\n// 同じフォルダ内で置き換え、書き込み途中の値を読ませない。\nfunction atomic(file,\
+    \ value) {\n  const temporary = file + '.' + crypto.randomBytes(8).toString('hex') + '.tmp';\n  let fd;\n  try {\n    fd = fs.openSync(temporary, 'wx', 0o600);\n\
+    \    fs.writeFileSync(fd, JSON.stringify(value));\n    fs.fsyncSync(fd); fs.closeSync(fd); fd = undefined;\n    fs.renameSync(temporary, file);\n  } finally {\n\
+    \    if (fd !== undefined) fs.closeSync(fd);\n    try {fs.unlinkSync(temporary);} catch (error) {if (error.code !== 'ENOENT') throw error;}\n  }\n}\n\n// 表示設定と履歴を保存して読み戻す処理を用意する。\n\
+    function createStore(directory, defaults, validate, normalize = value => value) {\n  fs.mkdirSync(directory, {recursive:true, mode:0o700});\n  const file = path.join(directory,\
+    \ 'display.json');\n  const valid = value => {validate(value); return normalize(structuredClone(value));};\n  valid(defaults);\n  const read = () => {\n    let\
+    \ raw;\n    try {raw = fs.readFileSync(file, 'utf8');}\n    catch (error) {\n      const warning = error.code === 'ENOENT' ? '' : '設定を読めません。保存先と権限を確認してください';\n\
+    \      return {current:valid(defaults), history:[], warning};\n    }\n    const warning = '設定または履歴が破損しています。保存先を保全し復元してください';\n    try {\n      const data = JSON.parse(raw);\n\
+    \      if (!Array.isArray(data.history) || data.history.length > 10) throw Error('history rejected');\n      const candidates = [data.current, ...data.history];\n\
+    \      const usable = [];\n      for (const value of candidates) {\n        try {usable.push(valid(value));} catch { /* 読める履歴で表示を続ける。 */ }\n      }\n      if\
+    \ (usable.length === candidates.length) return {current:usable[0], history:data.history, warning:''};\n      if (usable.length) return {current:usable[0], history:[],\
+    \ warning};\n    } catch { /* 表示には初期値を使う。 */ }\n    return {current:valid(defaults), history:[], warning};\n  };\n  const writable = () => {\n    const state\
+    \ = read();\n    if (state.warning) throw Error(state.warning);\n    return state;\n  };\n  return {\n    inspect: read,\n    validate: valid,\n    read: () =>\
+    \ valid(read().current),\n    save(value) {\n      const current = valid(value), previous = writable();\n      atomic(file, {current, history:[previous.current,\
+    \ ...previous.history].slice(0, 10)});\n      return current;\n    },\n    undo() {\n      const previous = writable();\n      const current = valid(previous.history[0]\
+    \ || defaults);\n      atomic(file, {current, history:previous.history.slice(1)});\n      return current;\n    },\n    reset() {return this.save(defaults);}\n\
+    \  };\n}\nmodule.exports = {atomic, createStore};\n"
+  settings.js: "/*\n######################################################################################################################################################\n\
+    # ファイル   : appearance.js\n#\n# ----------------------------------------------------------------------------------------------------------------------------------------------------\n\
+    # 【修正履歴】\n# V-001      : 2027/01/09                 Gamer-Iris   新規作成\n#\n######################################################################################################################################################\n\
+    */\n(() => {\n  const fallback = 'Arial,\"Yu Gothic\",sans-serif';\n  const sets = {system:[], noto:['noto'], maru:['maru','noto'], game:['game','noto'], story:['story','noto'],\
+    \ dot:['dot']};\n  const loaded = new Map();\n  let selection, manifest, queue = Promise.resolve();\n  const pause = ms => new Promise(resolve => setTimeout(resolve,\
+    \ ms));\n  // 選択された書体を読み込む。\n  async function font(name = 'noto') {\n    if (!Object.hasOwn(sets, name)) name = 'noto';\n    if (selection === name) return queue;\n\
+    \    selection = name;\n    document.body.style.fontFamily = fallback;\n    document.body.style.setProperty('--homepage-heading-font', 'inherit');\n    if (name\
+    \ === 'system') return;\n    queue = queue.catch(() => {}).then(async () => {\n      await pause(2000);\n      if (selection !== name) return;\n      manifest\
+    \ ||= await fetch('/fonts/fonts.json', {redirect:'error'}).then(r => {if (!r.ok) throw Error('font manifest'); return r.json();});\n      for (const family of\
+    \ sets[name]) for (const row of manifest[family]) {\n        if (selection !== name) return;\n        if (loaded.has(row.file)) continue;\n        if (!/^[a-z]+-[0-9]+\\\
+    .woff2$/.test(row.file)) throw Error('font path');\n        const response = await fetch('/fonts/' + row.file, {redirect:'error'});\n        if (!response.ok)\
+    \ throw Error('font unavailable');\n        const bytes = await response.arrayBuffer();\n        const face = new FontFace('homepage-' + family, bytes, {weight:'100\
+    \ 900', unicodeRange:row.range, display:'swap'});\n        await face.load(); document.fonts.add(face); loaded.set(row.file, face);\n        if (family === 'noto'\
+    \ && row.range.includes('U+30,')) {const digits = new FontFace('homepage-digits', bytes, {weight:'100 900', unicodeRange:'U+0030-0039', display:'swap'}); await\
+    \ digits.load(); document.fonts.add(digits);}\n        await pause(250);\n      }\n      if (selection !== name) return;\n      document.body.style.fontFamily\
+    \ = (['maru','game'].includes(name)?'homepage-digits,':'') + (name === 'story' ? 'homepage-noto' : sets[name].map(f => 'homepage-' + f).join(',')) + ',' + fallback;\n\
+    \      document.body.style.setProperty('--homepage-heading-font', name === 'story' ? 'homepage-story,' + fallback : 'inherit');\n    }).catch(() => {});\n   \
+    \ return queue;\n  }\n  const observers = new WeakMap();\n  // 選択した背景画像と表示位置を要素に反映する。\n  function background(element, value, source) {\n    observers.get(element)?.disconnect();\n\
+    \    element.querySelectorAll('.homepage-background-layer').forEach(node => node.remove());\n    element.classList.toggle('homepage-contained', value.background\
+    \ === 'flame-warrior');\n    const paint = () => {\n      const position = matchMedia('(max-width:700px)').matches ? value.positionMobile : value.positionDesktop;\n\
+    \      if (value.background !== 'flame-warrior') {element.style.setProperty('background-position', position || 'center', 'important'); return;}\n      element.style.setProperty('background-image',\
+    \ 'none', 'important');\n      element.querySelectorAll('.homepage-background-layer').forEach(node => node.remove());\n      const w = element.clientWidth, h\
+    \ = element.clientHeight, size = Math.min(w,h);\n      const x = position === 'left' ? 0 : position === 'right' ? w-size : (w-size)/2;\n      const y = position\
+    \ === 'top' ? 0 : position === 'bottom' ? h-size : (h-size)/2;\n      const layer = kind => {const node = document.createElement('div'); node.className = 'homepage-background-layer\
+    \ '+kind; element.prepend(node); return node;};\n      const shade = layer('homepage-shade'); shade.style.background = 'rgba(0,0,0,'+Math.max(.2,value.darkness/100)+')';\n\
+    \      const person = layer('homepage-person'); Object.assign(person.style,{left:x+'px',top:y+'px',width:size+'px',height:size+'px',backgroundImage:'url(\"'+source+'\"\
+    )'});\n      for (const distance of [12,100]) {\n        const edge = layer('homepage-edge'); edge.style.borderImageSource = 'url(\"'+source+'\")';\n        edge.style.borderImageWidth\
+    \ = y+'px '+(w-size-x)+'px '+(h-size-y)+'px '+x+'px';\n        const start = w>=h?x:y,end=start+size;\n        edge.style.maskImage = 'linear-gradient(to '+(w>=h?'right':'bottom')+',transparent\
+    \ '+(start-distance)+'px,#000 '+start+'px,#000 '+end+'px,transparent '+(end+distance)+'px)';\n        edge.style.filter = distance===12?'none':'blur(16px)';\n\
+    \      }\n      layer('homepage-fill').style.backgroundImage = 'url(\"'+source+'\")';\n    };\n    paint(); const observer = new ResizeObserver(paint); observer.observe(element);\
+    \ observers.set(element,observer);\n  }\n  window.HomepageAppearance = {font, background};\n})();\n/*\n######################################################################################################################################################\n\
+    # ファイル   : settings.js\n#\n# ----------------------------------------------------------------------------------------------------------------------------------------------------\n\
+    # 【修正履歴】\n# V-001      : 2027/01/09                 Gamer-Iris   新規作成\n#\n######################################################################################################################################################\n\
+    */\n(() => {\n  fetch('/api/appearance', {credentials:'same-origin', redirect:'error'}).then(response => response.json()).then(value => window.HomepageAppearance?.font(value.font)).catch(()\
+    \ => window.HomepageAppearance?.font());\n  const $ = selector => document.querySelector(selector);\n  const form = $('#configuration');\n  let csrf = '', saved,\
+    \ draft, defaults, icons = [], groups = [], places = [], previewURL;\n  let warning = '';\n  const notice = message => {$('#notice').textContent = warning ||\
+    \ message;};\n  const api = async (route, value) => {\n    const response = await fetch('/api/' + route, {method:value === undefined ? 'GET' : 'POST', credentials:'same-origin',\
+    \ redirect:'error',\n      headers:value === undefined ? {} : {'Content-Type':'application/json', 'X-CSRF-Token':csrf}, body:value === undefined ? undefined :\
+    \ JSON.stringify(value)});\n    const data = await response.json();\n    if (!response.ok) throw Error(data.error || '操作を完了できませんでした');\n    return data;\n  };\n\
+    \  const handle = action => async event => {event?.preventDefault(); try {await action(event);} catch (error) {notice(error.message);}};\n  // 指定した属性と値で入力要素を作る。\n\
+    \  function control(tag, value, attributes = {}) {\n    const element = document.createElement(tag);\n    Object.assign(element, attributes);\n    if (value !==\
+    \ undefined) element.value = value;\n    return element;\n  }\n  // 選択肢を作り、現在の値を選択する。\n  function options(values, selected) {\n    const element = control('select');\n\
+    \    values.forEach(value => {const option = document.createElement('option'); option.value = value; option.textContent = value; element.append(option);});\n\
+    \    element.value = selected;\n    return element;\n  }\n  // 現在の設定を編集画面に反映する。\n  function paint() {\n    for (const key of ['font', 'title', 'subtitle', 'timezone',\
+    \ 'refreshMinutes', 'newsFeed', 'positionDesktop', 'positionMobile', 'darkness']) form.elements[key].value = draft[key];\n    form.elements.background.value =\
+    \ draft.background;\n    $('#location-current').textContent = '現在の地域: ' + draft.location.name;\n    $('#links').replaceChildren();\n    draft.links.forEach((link,\
+    \ index) => {\n      const row = document.createElement('div'); row.className = 'link-row';\n      const name = control('input', link.name, {maxLength:60, ariaLabel:'表示名'});\n\
+    \      const url = control('input', link.url, {type:'url', maxLength:2048, ariaLabel:'リンク先'});\n      const group = options(groups, link.group), icon = options(icons,\
+    \ link.icon);\n      group.setAttribute('aria-label', '分類'); icon.setAttribute('aria-label', 'アイコン');\n      const visible = control('input', undefined, {type:'checkbox',\
+    \ checked:link.visible, ariaLabel:'表示する'});\n      for (const [input, key] of [[name, 'name'], [url, 'url'], [group, 'group'], [icon, 'icon']]) input.oninput\
+    \ = () => {link[key] = input.value; changed();};\n      visible.onchange = () => {link.visible = visible.checked; changed();};\n      row.append(name, url, group,\
+    \ icon, visible);\n      for (const [label, move] of [['上へ', -1], ['下へ', 1], ['削除', 0]]) {\n        const button = control('button', undefined, {type:'button',\
+    \ textContent:label});\n        button.disabled = move && (index + move < 0 || index + move >= draft.links.length);\n        button.onclick = () => {if (!move)\
+    \ draft.links.splice(index, 1); else [draft.links[index], draft.links[index + move]] = [draft.links[index + move], draft.links[index]]; paint();};\n        row.append(button);\n\
+    \      }\n      $('#links').append(row);\n    });\n    window.HomepageAppearance?.font(draft.font);\n    changed();\n  }\n  // 入力欄の値を表示設定にまとめる。\n  function read()\
+    \ {\n    for (const key of ['font', 'title', 'subtitle', 'timezone', 'newsFeed', 'positionDesktop', 'positionMobile', 'background']) draft[key] = form.elements[key].value;\n\
+    \    draft.refreshMinutes = Number(form.elements.refreshMinutes.value); draft.darkness = Number(form.elements.darkness.value);\n    return structuredClone(draft);\n\
+    \  }\n  // 入力の変更を編集画面に反映する。\n  function changed() {\n    const keys = Object.keys(draft).filter(key => JSON.stringify(draft[key]) !== JSON.stringify(defaults[key]));\n\
+    \    $('#changed').textContent = keys.length ? '初期値から変更: ' + keys.join('、') : '初期値と同じです';\n  }\n  // 保存済みの設定を取得して編集画面を更新する。\n  async function load() {\n    const\
+    \ data = await api('config'); csrf = data.csrf; defaults = data.defaults; saved = data.current; draft = structuredClone(saved);\n    warning = data.warning ||\
+    \ '';\n    notice('');\n    icons = data.icons; groups = data.groups;\n    form.querySelector('[value=uploaded]').disabled = !data.uploaded;\n    $('#remove-background').disabled\
+    \ = !data.uploaded;\n    $('#login').hidden = true; $('#editor').hidden = false; paint();\n    for (const image of document.querySelectorAll('[data-background]'))\
+    \ image.src = '/api/background/' + image.dataset.background;\n  }\n  $('#login').onsubmit = handle(async () => {\n    const field = $('#login input');\n    try\
+    \ {const data = await api('login', {password:field.value}); csrf = data.csrf;} finally {field.value = '';}\n    await load(); notice('パスワードを確認しました');\n  });\n\
+    \  form.oninput = () => {read(); window.HomepageAppearance?.font(draft.font); changed();};\n  form.onsubmit = handle(async () => {await api('save', read()); await\
+    \ load(); notice('保存しました。次の自動更新で全端末に反映されます');});\n  $('#cancel').onclick = () => {draft = structuredClone(saved); paint(); $('#preview-pane').hidden = true; notice('保存前の変更を取り消しました');};\n\
+    \  for (const action of ['undo', 'reset']) $('#' + action).onclick = handle(async () => {await api(action, {}); await load(); notice('保存済みの設定を更新しました');});\n \
+    \ $('#logout').onclick = handle(async () => {await api('logout', {}); location.reload();});\n  $('#add-link').onclick = () => {read(); draft.links.push({id:'link-'\
+    \ + crypto.randomUUID().replaceAll('-', '').slice(0, 20), name:'新しいリンク', url:'', group:groups[0], icon:icons[0], visible:true}); paint();};\n  $('#search-location').onclick\
+    \ = handle(async () => {\n    const data = await api('geocode', {name:$('#location-search').value}); places = data.value;\n    const placeholder = document.createElement('option');\
+    \ placeholder.value = ''; placeholder.textContent = '地域を選んでください';\n    $('#location-results').replaceChildren(placeholder, ...places.map((place, index) => {const\
+    \ option = document.createElement('option'); option.value = index; option.textContent = place.name; return option;}));\n    notice('地域を候補から選んでください');\n  });\n\
+    \  $('#location-results').onchange = () => {if ($('#location-results').value === '') return; const place = places[Number($('#location-results').value)]; if (place)\
+    \ {read(); draft.location = place; paint();}};\n  $('#remove-background').onclick = handle(async () => {await api('background/delete', {}); await load(); notice('アップロード画像を削除しました');});\n\
+    \  // canvasへの描画から作り直し、元画像の付加情報やファイル名を送信しない。\n  $('#upload').onchange = handle(async () => {\n    const input = $('#upload'), file = input.files[0]; if (!file)\
+    \ return;\n    try {\n      if (file.size > 20 * 1024 * 1024) throw Error('元画像は20MB以下にしてください');\n      if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type))\
+    \ throw Error('JPEG・PNG・WebPを選んでください。HEICを変換できない場合は、写真をJPEGで書き出して選び直してください');\n      const header = new Uint8Array(await file.slice(0, 12).arrayBuffer());\n \
+    \     const jpeg = header[0] === 255 && header[1] === 216 && header[2] === 255;\n      const png = [137, 80, 78, 71, 13, 10, 26, 10].every((value, index) => header[index]\
+    \ === value);\n      const webp = String.fromCharCode(...header.subarray(0, 4)) === 'RIFF' && String.fromCharCode(...header.subarray(8, 12)) === 'WEBP';\n   \
+    \   if (!(file.type === 'image/jpeg' && jpeg || file.type === 'image/png' && png || file.type === 'image/webp' && webp)) throw Error('画像の形式が拡張子と一致しません。JPEG・PNG・WebPで保存し直してください');\n\
+    \      const bitmap = await createImageBitmap(file);\n      try {\n        const ratio = Math.min(1, 2560 / Math.max(bitmap.width, bitmap.height));\n        const\
+    \ canvas = document.createElement('canvas'); canvas.width = Math.max(1, Math.round(bitmap.width * ratio)); canvas.height = Math.max(1, Math.round(bitmap.height\
+    \ * ratio));\n        const context = canvas.getContext('2d', {alpha:false}); context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);\n        const sample\
+    \ = document.createElement('canvas'); sample.width = sample.height = 16;\n        const sampleContext = sample.getContext('2d'); sampleContext.drawImage(canvas,\
+    \ 0, 0, 16, 16);\n        const pixels = sampleContext.getImageData(0, 0, 16, 16).data;\n        let brightness = 0;\n        for (let i = 0; i < pixels.length;\
+    \ i += 4) brightness += (pixels[i] * .2126 + pixels[i + 1] * .7152 + pixels[i + 2] * .0722) / 255;\n        const initialDarkness = Math.round(20 + 45 * brightness\
+    \ / 256);\n        const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', .85));\n        if (!blob || blob.type !== 'image/webp' || blob.size\
+    \ > 2097152) throw Error('変換後の画像が2MBを超えたか、WebPへ変換できませんでした。小さい画像を選んでください');\n        const bytes = window.stripCanvasMetadata(new Uint8Array(await blob.arrayBuffer()));\n\
+    \        let binary = ''; for (let offset = 0; offset < bytes.length; offset += 8192) binary += String.fromCharCode(...bytes.subarray(offset, offset + 8192));\n\
+    \        await api('background', {webp:btoa(binary)}); await load();\n        draft.background = 'uploaded'; draft.darkness = initialDarkness; paint();\n    \
+    \    notice('画像を差し替えました。「アップロードした画像」を選んで見本を確認し、保存してください');\n      } finally {bitmap.close();}\n    } finally {input.value = '';}\n  });\n  $('#preview').onclick\
+    \ = handle(async () => {\n    const data = await api('preview', read()), value = data.value, pane = $('#preview-content'); pane.replaceChildren();\n    const\
+    \ address = value.background === 'uploaded' ? '/api/background-preview' : '/api/background/' + value.background;\n    const response = await fetch(address, {credentials:'same-origin',\
+    \ redirect:'error', cache:'no-store'});\n    if (!response.ok) throw Error('背景の見本を取得できませんでした');\n    if (previewURL) URL.revokeObjectURL(previewURL);\n    previewURL\
+    \ = URL.createObjectURL(await response.blob());\n    pane.style.backgroundImage = 'linear-gradient(rgba(0,0,0,' + value.darkness / 100 + '),rgba(0,0,0,' + value.darkness\
+    \ / 100 + ')),url(\"' + previewURL + '\")';\n    pane.style.backgroundPosition = matchMedia('(max-width:700px)').matches ? value.positionMobile : value.positionDesktop;\n\
+    \    window.HomepageAppearance?.background(pane, value, previewURL);\n    window.HomepageAppearance?.font(value.font);\n    const heading = document.createElement('h2');\
+    \ heading.textContent = value.title; pane.append(heading);\n    const subtitle = document.createElement('p'); subtitle.textContent = value.subtitle; pane.append(subtitle);\n\
+    \    for (const link of value.links.filter(link => link.visible)) {const element = document.createElement('a'); element.textContent = link.name; if (link.url)\
+    \ element.href = link.url; element.target = '_blank'; element.rel = 'noopener noreferrer'; pane.append(element);}\n    $('#preview-pane').hidden = false;\n  });\n\
+    \  form.addEventListener('change', event => {\n    if (event.target.name !== 'background') return;\n    const selected = form.elements.background.value;\n   \
+    \ form.elements.darkness.value = { 'starlit-lake':20, 'flame-warrior':20, uploaded:40 }[selected];\n    form.elements.positionDesktop.value = selected === 'flame-warrior'\
+    \ ? 'right' : 'center';\n    form.elements.positionMobile.value = 'center';\n    read(); changed();\n  });\n  load().catch(() => {$('#login').hidden = false;\
+    \ $('#editor').hidden = true;});\n})();\n"
+  image-transfer.js: "/*\n######################################################################################################################################################\n\
+    # ファイル   : image-transfer.js\n#\n# ----------------------------------------------------------------------------------------------------------------------------------------------------\n\
+    # 【修正履歴】\n# V-001      : 2027/01/09                 Gamer-Iris   新規作成\n#\n######################################################################################################################################################\n\
+    */\n// canvasが付けた色プロファイルも除去し、画像chunkだけのWebPを送る。\nfunction stripCanvasMetadata(bytes) {\n  const text = (start, length) => String.fromCharCode(...bytes.subarray(start,\
+    \ start + length));\n  if (!(bytes instanceof Uint8Array) || bytes.length < 12 || text(0, 4) !== 'RIFF' || text(8, 4) !== 'WEBP') throw Error('WebPへの変換を確認できません');\n\
+    \  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);\n  if (view.getUint32(4, true) + 8 !== bytes.length) throw Error('WebPが途中で切れています');\n\
+    \  const chunks = [];\n  for (let offset = 12; offset < bytes.length;) {\n    if (offset + 8 > bytes.length) throw Error('画像の形式を確認できません');\n    const length =\
+    \ view.getUint32(offset + 4, true), end = offset + 8 + length + (length & 1), kind = text(offset, 4);\n    if (end > bytes.length) throw Error('画像の形式を確認できません');\n\
+    \    if (!['ICCP', 'EXIF', 'XMP '].includes(kind)) {\n      if (!['VP8X', 'VP8 ', 'VP8L', 'ALPH'].includes(kind)) throw Error('静止画像だけを選んでください');\n      const\
+    \ chunk = bytes.slice(offset, end);\n      if (kind === 'VP8X') {\n        if (length !== 10 || chunk[8] & 2) throw Error('静止画像だけを選んでください');\n        chunk[8]\
+    \ &= ~44;\n      }\n      chunks.push(chunk);\n    }\n    offset = end;\n  }\n  const output = new Uint8Array(12 + chunks.reduce((sum, chunk) => sum + chunk.length,\
+    \ 0));\n  output.set(bytes.subarray(0, 12)); new DataView(output.buffer).setUint32(4, output.length - 8, true);\n  let offset = 12; for (const chunk of chunks)\
+    \ {output.set(chunk, offset); offset += chunk.length;}\n  return output;\n}\nif (typeof module !== 'undefined') module.exports = {stripCanvasMetadata};\nelse\
+    \ window.stripCanvasMetadata = stripCanvasMetadata;\n"
+  settings.css: '/*
+
+    ######################################################################################################################################################
+
+    # ファイル   : appearance.css
+
+    #
+
+    # ----------------------------------------------------------------------------------------------------------------------------------------------------
+
+    # 【修正履歴】
+
+    # V-001      : 2027/01/09                 Gamer-Iris   新規作成
+
+    #
+
+    ######################################################################################################################################################
+
+    */
+
+    /* 背景画像の位置と重なり方を指定する。 */
+
+    .homepage-contained {overflow:hidden;isolation:isolate}
+
+    .homepage-background-layer {position:absolute;pointer-events:none;z-index:-1}
+
+    .homepage-fill {inset:-50%;background-position:center;background-size:cover;filter:blur(180px);transform:scale(1.3);opacity:.85}
+
+    .homepage-edge {inset:0;border-image-slice:1 fill;border-image-repeat:stretch}
+
+    .homepage-person {background-size:contain;background-repeat:no-repeat}
+
+    .homepage-shade {inset:0}
+
+    #preview-content {position:relative}
+
+    .homepage-brand h1,.service-group h2,.service-group h3,body>main>h1,#preview-content h2 {font-family:var(--homepage-heading-font,inherit)}
+
+    .digital,.forecast,.weather-current,.weather-details {font-variant-numeric:tabular-nums}
+
+    @media(min-width:1101px) and (max-width:1200px){.homepage-layout .service-group ul{gap:5px!important}.homepage-layout .service .service-name{font-size:10px!important;letter-spacing:-.2px;white-space:normal;overflow-wrap:anywhere}}
+
+    /*
+
+    ######################################################################################################################################################
+
+    # ファイル   : settings.css
+
+    #
+
+    # ----------------------------------------------------------------------------------------------------------------------------------------------------
+
+    # 【修正履歴】
+
+    # V-001      : 2027/01/09                 Gamer-Iris   新規作成
+
+    #
+
+    ######################################################################################################################################################
+
+    */
+
+    /* 設定画面の入力欄とプレビューの配置を指定する。 */
+
+    :root {color-scheme:dark; font:16px/1.5 system-ui,sans-serif; background:#131c2b; color:#f1f5ff}
+
+    body {margin:0} main {max-width:1100px; margin:auto; padding:24px}
+
+    h1 {font-size:1.8rem} form,fieldset {display:grid; gap:12px} fieldset {border:1px solid #52627b; border-radius:10px; margin:12px 0; padding:18px}
+
+    label {display:flex; flex-wrap:wrap; align-items:center; gap:10px} input:not([type=radio]):not([type=checkbox]),select {min-width:0; flex:1; padding:9px; border:1px
+    solid #7c8da8; border-radius:5px; background:#202e43; color:#fff; font:inherit}
+
+    input[type=range] {width:100%} button {font:inherit; padding:10px 15px; border:1px solid #8ba6ce; border-radius:6px; background:#284977; color:#fff; cursor:pointer}
+
+    button:disabled {opacity:.45; cursor:default} button:focus-visible,input:focus-visible,select:focus-visible {outline:3px solid #92d7ff; outline-offset:3px}
+
+    .actions {display:flex; flex-wrap:wrap; gap:10px} .link-row {border-bottom:1px solid #52627b; padding:12px 0; display:grid; grid-template-columns:1fr 2fr 1fr
+    1fr auto; gap:8px}
+
+    #notice {min-height:1.5em; color:#ffdb92} #preview-content {min-height:240px; padding:24px; border:1px solid #7790ad; border-radius:12px; background-size:cover;
+    color:white}
+
+    #preview-content a {display:inline-block; padding:12px; color:white; background:#182335c9; margin:6px; border-radius:6px}
+
+    [hidden] {display:none!important}
+
+    .background-thumb {width:180px; height:100px; object-fit:cover; border-radius:6px; border:1px solid #7c8da8}
+
+    @media(max-width:700px) {main {padding:14px} .link-row {grid-template-columns:1fr 1fr} .link-row input[type=url] {grid-column:1/-1} label {align-items:stretch;
+    flex-direction:column} input,select,button {font-size:16px} .actions button {flex:1 1 40%}}
+
+    '
+  settings.html: "<!--\n######################################################################################################################################################\n\
+    # ファイル   : settings.html\n#\n# ----------------------------------------------------------------------------------------------------------------------------------------------------\n\
+    # 【修正履歴】\n# V-001      : 2027/01/09                 Gamer-Iris   新規作成\n#\n######################################################################################################################################################\n\
+    -->\n<!-- 表示設定の編集画面 -->\n<!doctype html>\n<html lang=\"ja\">\n<head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"\
+    ><title>Homepageの設定</title><link rel=\"stylesheet\" href=\"/settings.css\"><script src=\"/image-transfer.js\" defer></script><script src=\"/settings.js\" defer></script></head>\n\
+    <body>\n<main>\n  <h1>Homepageの設定</h1>\n  <p id=\"notice\" role=\"status\" aria-live=\"polite\"></p>\n  <form id=\"login\"><label>設定用パスワード<input type=\"password\"\
+    \ name=\"password\" autocomplete=\"current-password\" required maxlength=\"1024\"></label><button>確認する</button></form>\n  <section id=\"editor\" hidden>\n   \
+    \ <p>変更は全ての端末に共有されます。リンク先を変えても、Cloudflareの公開経路は変わりません。</p>\n    <form id=\"configuration\">\n      <label>表題<input name=\"title\" maxlength=\"100\" required></label>\n\
+    \      <label>副題<input name=\"subtitle\" maxlength=\"100\" required></label>\n      <label>文字の書体<select name=\"font\"><option value=\"noto\">すっきり</option><option\
+    \ value=\"maru\">丸くやわらか</option><option value=\"game\">ゲーム風</option><option value=\"story\">和風・幻想的</option><option value=\"dot\">ドット文字</option><option value=\"\
+    system\">端末の標準</option></select></label>\n      <fieldset><legend>背景</legend>\n        <label><input type=\"radio\" name=\"background\" value=\"starlit-lake\"\
+    >天の川の湖<img class=\"background-thumb\" data-background=\"starlit-lake\" alt=\"天の川の湖の見本\"></label>\n        <label><input type=\"radio\" name=\"background\" value=\"\
+    flame-warrior\">光る剣と炎の戦場<img class=\"background-thumb\" data-background=\"flame-warrior\" alt=\"光る剣と炎の戦場の見本\"></label>\n        <label><input type=\"radio\" name=\"\
+    background\" value=\"uploaded\" disabled>アップロードした画像</label>\n        <p>選んだ画像はHomepageを開いた誰にでも見えます。</p>\n        <label>画像を差し替える（JPEG・PNG・WebP、20MBまで）<input id=\"\
+    upload\" type=\"file\" accept=\"image/jpeg,image/png,image/webp\"></label>\n        <button type=\"button\" id=\"remove-background\">アップロード画像を削除</button>\n  \
+    \      <label>PCの表示位置<select name=\"positionDesktop\"><option value=\"center\">中央</option><option value=\"top\">上</option><option value=\"bottom\">下</option><option\
+    \ value=\"left\">左</option><option value=\"right\">右</option></select></label>\n        <label>スマートフォンの表示位置<select name=\"positionMobile\"><option value=\"center\"\
+    >中央</option><option value=\"top\">上</option><option value=\"bottom\">下</option><option value=\"left\">左</option><option value=\"right\">右</option></select></label>\n\
+    \        <label>暗さ<input name=\"darkness\" type=\"range\" min=\"0\" max=\"80\"></label>\n      </fieldset>\n      <fieldset><legend>時刻・天気・更新</legend>\n      \
+    \  <label>時計のタイムゾーン<input name=\"timezone\" required list=\"timezones\"></label><datalist id=\"timezones\"><option value=\"Asia/Tokyo\"><option value=\"UTC\"\
+    ><option value=\"America/New_York\"><option value=\"Europe/London\"></datalist>\n        <label>天気の地域を検索<input id=\"location-search\" maxlength=\"60\"></label><button\
+    \ id=\"search-location\" type=\"button\">地域を探す</button><select id=\"location-results\" aria-label=\"地域の候補\"></select>\n        <p id=\"location-current\"></p>\n\
+    \        <label>自動更新の間隔（分、0で停止）<input name=\"refreshMinutes\" type=\"number\" min=\"0\" max=\"1440\" required></label>\n        <label>ニュース<select name=\"newsFeed\"\
+    ><option value=\"both\">両方</option><option value=\"4gamer\">4Gamer</option><option value=\"gihyo\">gihyo.jp</option></select></label>\n      </fieldset>\n   \
+    \   <fieldset><legend>リンク</legend><div id=\"links\"></div><button id=\"add-link\" type=\"button\">リンクを追加</button></fieldset>\n      <p id=\"changed\"></p>\n \
+    \     <div class=\"actions\"><button type=\"button\" id=\"preview\">見本を表示</button><button type=\"submit\">保存</button><button type=\"button\" id=\"cancel\">取り消す</button><button\
+    \ type=\"button\" id=\"undo\">1つ前に戻す</button><button type=\"button\" id=\"reset\">初期値に戻す</button><button type=\"button\" id=\"logout\">ログアウト</button></div>\n\
+    \    </form>\n    <section id=\"preview-pane\" hidden aria-label=\"見本\"><h2>保存前の見本</h2><div id=\"preview-content\"></div></section>\n  </section>\n</main>\n</body></html>\n"
+  probe-targets.json: '[
+
+    {"url": "http://cloudflare-status.cloudflare.svc.cluster.local:2000/ready", "noTlsVerify": false},
+
+    {"url": "http://homepage-information.homepage.svc.cluster.local:9002", "noTlsVerify": false},
+
+    {"url": "http://homepage-service.homepage.svc.cluster.local:8082", "noTlsVerify": false},
+
+    {"url": "http://mariadb-phpmyadmin-phpmyadmin-service.mariadb-phpmyadmin.svc.cluster.local:80", "noTlsVerify": false},
+
+    {"url": "http://minecraft-server1.minecraft.svc.cluster.local:8100", "noTlsVerify": false},
+
+    {"url": "http://minecraft-server2.minecraft.svc.cluster.local:8100", "noTlsVerify": false},
+
+    {"url": "http://monitoring-grafana.monitoring.svc.cluster.local:80", "noTlsVerify": false},
+
+    {"url": "http://monitoring-kube-prometheus-alertmanager.monitoring.svc.cluster.local:9093", "noTlsVerify": false},
+
+    {"url": "http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090", "noTlsVerify": false},
+
+    {"url": "http://navidrome-service.navidrome.svc.cluster.local:8082", "noTlsVerify": false},
+
+    {"url": "http://truenas-401.server.com", "noTlsVerify": false},
+
+    {"url": "https://argocd-server.argocd.svc.cluster.local:443", "noTlsVerify": true},
+
+    {"url": "https://pve-01.server.com:8006", "noTlsVerify": true},
+
+    {"url": "https://pve-04.server.com:8006", "noTlsVerify": true},
+
+    {"url": "https://pve-05.server.com:8006", "noTlsVerify": true}
+
+    ]'

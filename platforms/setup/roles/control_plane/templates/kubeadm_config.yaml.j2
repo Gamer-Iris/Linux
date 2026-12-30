@@ -1,0 +1,80 @@
+######################################################################################################################################################
+# ファイル   : kubeadm_config.yaml.j2
+#
+# ----------------------------------------------------------------------------------------------------------------------------------------------------
+# 【修正履歴】
+# V-001      : 2027/01/09                 Gamer-Iris   新規作成
+#
+######################################################################################################################################################
+# kubeadm 初期化設定
+# settings_secret.yml の kubernetes.* セクションから生成される。
+apiVersion: kubeadm.k8s.io/{{ 'v1beta4' if (_kubeadm_version.stdout | trim | regex_replace('^v', '')) is version('1.31.0', '>=') else 'v1beta3' }}
+kind: InitConfiguration
+localAPIEndpoint:
+  advertiseAddress: "{{ nodes.control_plane[0].ip }}"
+  bindPort: 6443
+nodeRegistration:
+  taints:
+    - key: node-role.kubernetes.io/control-plane
+      effect: NoSchedule
+  criSocket: {{ kubernetes.cri_socket }}
+---
+apiVersion: kubeadm.k8s.io/{{ 'v1beta4' if (_kubeadm_version.stdout | trim | regex_replace('^v', '')) is version('1.31.0', '>=') else 'v1beta3' }}
+kind: ClusterConfiguration
+kubernetesVersion: "{{ _kubeadm_version.stdout | trim }}"
+controlPlaneEndpoint: "k8s-api.internal:6443"
+apiServer:
+  certSANs:
+    - k8s-api.internal
+    - "{{ nodes.control_plane[0].ip }}"
+  extraArgs:
+{% if (_kubeadm_version.stdout | trim | regex_replace('^v', '')) is version('1.31.0', '>=') %}
+    - name: encryption-provider-config
+      value: /etc/kubernetes/linux-security/encryption.json
+    - name: audit-policy-file
+      value: /etc/kubernetes/linux-security/audit.json
+    - name: audit-log-path
+      value: /var/log/kubernetes-audit/audit.log
+    - name: audit-log-maxage
+      value: "30"
+    - name: audit-log-maxbackup
+      value: "10"
+    - name: audit-log-maxsize
+      value: "100"
+{% else %}
+    encryption-provider-config: /etc/kubernetes/linux-security/encryption.json
+    audit-policy-file: /etc/kubernetes/linux-security/audit.json
+    audit-log-path: /var/log/kubernetes-audit/audit.log
+    audit-log-maxage: "30"
+    audit-log-maxbackup: "10"
+    audit-log-maxsize: "100"
+{% endif %}
+  extraVolumes:
+    - name: linux-security
+      hostPath: /etc/kubernetes/linux-security
+      mountPath: /etc/kubernetes/linux-security
+      readOnly: true
+      pathType: Directory
+    - name: linux-audit
+      hostPath: /var/log/kubernetes-audit
+      mountPath: /var/log/kubernetes-audit
+      readOnly: false
+      pathType: Directory
+networking:
+  podSubnet: "{{ kubernetes.pod_network_cidr }}"
+  serviceSubnet: "{{ kubernetes.service_network_cidr }}"
+---
+apiVersion: kubelet.config.k8s.io/v1beta1
+kind: KubeletConfiguration
+systemReserved:
+  cpu: 100m
+  memory: 1Gi
+kubeReserved:
+  cpu: 100m
+  memory: 1Gi
+evictionHard:
+  memory.available: 100Mi
+  nodefs.available: 10%
+  imagefs.available: 15%
+  nodefs.inodesFree: 5%
+  imagefs.inodesFree: 5%

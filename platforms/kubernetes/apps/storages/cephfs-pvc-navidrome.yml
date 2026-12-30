@@ -1,0 +1,22 @@
+######################################################################################################################################################
+# ファイル   : cephfs-pvc-navidrome.yml
+#
+# ----------------------------------------------------------------------------------------------------------------------------------------------------
+# 【修正履歴】
+# V-001      : 2027/01/09                 Gamer-Iris   新規作成
+#
+######################################################################################################################################################
+# Navidrome用PVCを/dataにmountし、DB・cache・設定などの内部データを保存する。
+# 音楽用/musicにはsmb-pvc-navidrome-music.ymlのTrueNAS SMB PVCを使う。
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: navidrome-data-pvc
+  namespace: navidrome
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 10Gi
+  storageClassName: cephfs-storage-class

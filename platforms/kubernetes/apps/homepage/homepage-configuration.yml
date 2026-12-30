@@ -1,0 +1,1134 @@
+######################################################################################################################################################
+# ファイル   : homepage-configuration.yml
+#
+# ----------------------------------------------------------------------------------------------------------------------------------------------------
+# 【修正履歴】
+# V-001      : 2027/01/09                 Gamer-Iris   新規作成
+#
+######################################################################################################################################################
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: homepage-configuration
+  namespace: homepage
+data:
+  settings.yaml: "title: Gamer-Iris LAB\nlanguage: ja\ntheme: dark\ncolor: slate\nhideVersion: true\ndisableUpdateCheck: true\nshowStats: false\ndisableCollapse:\
+    \ true\nhideErrors: true\nbackground:\n  image: /images/starlit-lake.webp\n  blur: ''\n  brightness: 100\n  saturate: 100\n  opacity: 100\nlayout:\n  Infrastructure:\n\
+    \    style: row\n    columns: 8\n  Monitoring:\n    style: row\n    columns: 8\n  Minecraft:\n    style: row\n    columns: 8\n  Media / Entertainment:\n    style:\
+    \ row\n    columns: 8\n  Tools / Dev:\n    style: row\n    columns: 8\n  Web / Info:\n    style: row\n    columns: 8\n"
+  services.yaml: "- Infrastructure:\n  - Proxmox 1:\n      id: proxmox1\n      target: _blank\n      description: ''\n      icon: /images/logo-proxmox.svg\n     \
+    \ href: https://proxmox1.gamer-iris.com/\n  - Proxmox 2:\n      id: proxmox2\n      target: _blank\n      description: ''\n      icon: /images/logo-proxmox.svg\n\
+    \      href: https://proxmox2.gamer-iris.com/\n  - Proxmox 3:\n      id: proxmox3\n      target: _blank\n      description: ''\n      icon: /images/logo-proxmox.svg\n\
+    \      href: https://proxmox3.gamer-iris.com/\n  - Buffalo Router:\n      id: router\n      target: _blank\n      description: ''\n      icon: /images/logo-router.svg\n\
+    \      href: http://192.168.11.1/\n  - TrueNAS:\n      id: truenas\n      target: _blank\n      description: ''\n      icon: /images/logo-truenas.svg\n      href:\
+    \ https://truenas.gamer-iris.com/\n  - ArgoCD:\n      id: argocd\n      target: _blank\n      description: ''\n      icon: /images/logo-argo-cd.svg\n      href:\
+    \ https://argocd.gamer-iris.com/\n  - Cloudflare:\n      id: cloudflare\n      target: _blank\n      description: ''\n      icon: /images/logo-cloudflare.svg\n\
+    \      href: https://www.cloudflare.com/\n  - Tailscale:\n      id: tailscale\n      target: _blank\n      description: ''\n      icon: /images/logo-tailscale.svg\n\
+    \      href: https://tailscale.com/\n- Monitoring:\n  - Grafana 1:\n      id: grafana1\n      target: _blank\n      description: ''\n      icon: /images/logo-grafana.svg\n\
+    \      href: https://grafana.gamer-iris.com/d/efa86fd1d0c121a26444b636a3f509a8\n  - Grafana 2:\n      id: grafana2\n      target: _blank\n      description: ''\n\
+    \      icon: /images/logo-grafana.svg\n      href: https://grafana.gamer-iris.com/d/058020e04168bfdea0c52269cb699df2\n  - Grafana 3:\n      id: grafana3\n   \
+    \   target: _blank\n      description: ''\n      icon: /images/logo-grafana.svg\n      href: https://grafana.gamer-iris.com/d/919b92a8e8041bd567af9edab12c840c\n\
+    \  - Prometheus:\n      id: prometheus\n      target: _blank\n      description: ''\n      icon: /images/logo-prometheus.svg\n      href: https://promethous.gamer-iris.com/\n\
+    - Minecraft:\n  - Minecraft:\n      id: minecraft\n      target: _blank\n      description: ''\n      icon: /images/logo-minecraft.svg\n      href: https://www.minecraft.net/\n\
+    \  - PaperMC:\n      id: papermc\n      target: _blank\n      description: ''\n      icon: /images/logo-papermc.svg\n      href: https://papermc.io/\n  - BlueMap\
+    \ 1:\n      id: bluemap1\n      target: _blank\n      description: ''\n      icon: /images/logo-bluemap.svg\n      href: https://bluemap1.gamer-iris.com/\n  -\
+    \ BlueMap 2:\n      id: bluemap2\n      target: _blank\n      description: ''\n      icon: /images/logo-bluemap.svg\n      href: https://bluemap2.gamer-iris.com/\n\
+    - Media / Entertainment:\n  - Navidrome:\n      id: navidrome\n      target: _blank\n      description: ''\n      icon: /images/logo-navidrome.svg\n      href:\
+    \ https://navidrome.gamer-iris.com/\n  - YouTube:\n      id: youtube\n      target: _blank\n      description: ''\n      icon: /images/logo-youtube.svg\n    \
+    \  href: https://www.youtube.com/\n  - ニコニコ動画:\n      id: niconico\n      target: _blank\n      description: ''\n      icon: /images/logo-niconico.svg\n     \
+    \ href: https://www.nicovideo.jp/\n  - X (Twitter):\n      id: x\n      target: _blank\n      description: ''\n      icon: /images/logo-twitter.svg\n      href:\
+    \ https://x.com/\n- Tools / Dev:\n  - phpMyAdmin:\n      id: phpmyadmin\n      target: _blank\n      description: ''\n      icon: /images/logo-phpmyadmin.svg\n\
+    \      href: https://phpmyadmin.gamer-iris.com/\n  - GitHub:\n      id: github\n      target: _blank\n      description: ''\n      icon: /images/logo-github.svg\n\
+    \      href: https://github.com/\n- Web / Info:\n  - Google:\n      id: google\n      target: _blank\n      description: ''\n      icon: /images/logo-google.svg\n\
+    \      href: https://www.google.com/\n  - Yahoo!:\n      id: yahoo\n      target: _blank\n      description: ''\n      icon: /images/logo-yahoo.svg\n      href:\
+    \ https://www.yahoo.co.jp/\n  - Amazon:\n      id: amazon\n      target: _blank\n      description: ''\n      icon: /images/logo-amazon.svg\n      href: https://www.amazon.co.jp/\n\
+    \  - Wikipedia:\n      id: wikipedia\n      target: _blank\n      description: ''\n      icon: /images/logo-wikipedia.svg\n      href: https://www.wikipedia.org/\n\
+    \  - DistroWatch:\n      id: distrowatch\n      target: _blank\n      description: ''\n      icon: /images/logo-distrowatch.svg\n      href: https://distrowatch.com/\n\
+    \  - ChatGPT:\n      id: chatgpt\n      target: _blank\n      description: ''\n      icon: /images/logo-chatgpt.svg\n      href: https://chatgpt.com/\n  - Claude:\n\
+    \      id: claude\n      target: _blank\n      description: ''\n      icon: /images/logo-claude.svg\n      href: https://claude.ai/\n"
+  bookmarks.yaml: '[]
+
+    '
+  widgets.yaml: '[]
+
+    '
+  docker.yaml: '{}
+
+    '
+  kubernetes.yaml: '{}
+
+    '
+  custom.js: "window.homepageDisplay={\"title\": \"Gamer-Iris LAB\", \"subtitle\": \"My Infrastructure & Services\", \"timezone\": \"Asia/Tokyo\", \"refresh_minutes\"\
+    : 30};\n/*\n######################################################################################################################################################\n\
+    # ファイル   : refresh.js\n#\n# ----------------------------------------------------------------------------------------------------------------------------------------------------\n\
+    # 【修正履歴】\n# V-001      : 2027/01/09                 Gamer-Iris   新規作成\n#\n######################################################################################################################################################\n\
+    */\n(function (scope) {\n  // 入力・非表示・通信断の間は画面を残し、復帰後に一度だけ更新する。\n  function createRefresh({minutes, now, visible, online, editing, probe, reload}) {\n    let due\
+    \ = now() + minutes * 60000;\n    let pending = false;\n    let done = false;\n    return async function tick() {\n      if (!minutes || pending || done || now()\
+    \ < due || !visible() || !online() || editing()) return false;\n      pending = true;\n      try {\n        if (!await probe() || !visible() || !online() || editing())\
+    \ return false;\n        done = true;\n        reload();\n        return true;\n      } catch {return false;}\n      finally {pending = false;}\n    };\n  }\n\
+    \  if (typeof module !== 'undefined') module.exports = {createRefresh};\n  else scope.homepageRefresh = createRefresh;\n})(typeof window === 'undefined' ? globalThis\
+    \ : window);\n\n/*\n######################################################################################################################################################\n\
+    # ファイル   : appearance.js\n#\n# ----------------------------------------------------------------------------------------------------------------------------------------------------\n\
+    # 【修正履歴】\n# V-001      : 2027/01/09                 Gamer-Iris   新規作成\n#\n######################################################################################################################################################\n\
+    */\n(() => {\n  const fallback = 'Arial,\"Yu Gothic\",sans-serif';\n  const sets = {system:[], noto:['noto'], maru:['maru','noto'], game:['game','noto'], story:['story','noto'],\
+    \ dot:['dot']};\n  const loaded = new Map();\n  let selection, manifest, queue = Promise.resolve();\n  const pause = ms => new Promise(resolve => setTimeout(resolve,\
+    \ ms));\n  // 選択された書体を読み込む。\n  async function font(name = 'noto') {\n    if (!Object.hasOwn(sets, name)) name = 'noto';\n    if (selection === name) return queue;\n\
+    \    selection = name;\n    document.body.style.fontFamily = fallback;\n    document.body.style.setProperty('--homepage-heading-font', 'inherit');\n    if (name\
+    \ === 'system') return;\n    queue = queue.catch(() => {}).then(async () => {\n      await pause(2000);\n      if (selection !== name) return;\n      manifest\
+    \ ||= await fetch('/fonts/fonts.json', {redirect:'error'}).then(r => {if (!r.ok) throw Error('font manifest'); return r.json();});\n      for (const family of\
+    \ sets[name]) for (const row of manifest[family]) {\n        if (selection !== name) return;\n        if (loaded.has(row.file)) continue;\n        if (!/^[a-z]+-[0-9]+\\\
+    .woff2$/.test(row.file)) throw Error('font path');\n        const response = await fetch('/fonts/' + row.file, {redirect:'error'});\n        if (!response.ok)\
+    \ throw Error('font unavailable');\n        const bytes = await response.arrayBuffer();\n        const face = new FontFace('homepage-' + family, bytes, {weight:'100\
+    \ 900', unicodeRange:row.range, display:'swap'});\n        await face.load(); document.fonts.add(face); loaded.set(row.file, face);\n        if (family === 'noto'\
+    \ && row.range.includes('U+30,')) {const digits = new FontFace('homepage-digits', bytes, {weight:'100 900', unicodeRange:'U+0030-0039', display:'swap'}); await\
+    \ digits.load(); document.fonts.add(digits);}\n        await pause(250);\n      }\n      if (selection !== name) return;\n      document.body.style.fontFamily\
+    \ = (['maru','game'].includes(name)?'homepage-digits,':'') + (name === 'story' ? 'homepage-noto' : sets[name].map(f => 'homepage-' + f).join(',')) + ',' + fallback;\n\
+    \      document.body.style.setProperty('--homepage-heading-font', name === 'story' ? 'homepage-story,' + fallback : 'inherit');\n    }).catch(() => {});\n   \
+    \ return queue;\n  }\n  const observers = new WeakMap();\n  // 選択した背景画像と表示位置を要素に反映する。\n  function background(element, value, source) {\n    observers.get(element)?.disconnect();\n\
+    \    element.querySelectorAll('.homepage-background-layer').forEach(node => node.remove());\n    element.classList.toggle('homepage-contained', value.background\
+    \ === 'flame-warrior');\n    const paint = () => {\n      const position = matchMedia('(max-width:700px)').matches ? value.positionMobile : value.positionDesktop;\n\
+    \      if (value.background !== 'flame-warrior') {element.style.setProperty('background-position', position || 'center', 'important'); return;}\n      element.style.setProperty('background-image',\
+    \ 'none', 'important');\n      element.querySelectorAll('.homepage-background-layer').forEach(node => node.remove());\n      const w = element.clientWidth, h\
+    \ = element.clientHeight, size = Math.min(w,h);\n      const x = position === 'left' ? 0 : position === 'right' ? w-size : (w-size)/2;\n      const y = position\
+    \ === 'top' ? 0 : position === 'bottom' ? h-size : (h-size)/2;\n      const layer = kind => {const node = document.createElement('div'); node.className = 'homepage-background-layer\
+    \ '+kind; element.prepend(node); return node;};\n      const shade = layer('homepage-shade'); shade.style.background = 'rgba(0,0,0,'+Math.max(.2,value.darkness/100)+')';\n\
+    \      const person = layer('homepage-person'); Object.assign(person.style,{left:x+'px',top:y+'px',width:size+'px',height:size+'px',backgroundImage:'url(\"'+source+'\"\
+    )'});\n      for (const distance of [12,100]) {\n        const edge = layer('homepage-edge'); edge.style.borderImageSource = 'url(\"'+source+'\")';\n        edge.style.borderImageWidth\
+    \ = y+'px '+(w-size-x)+'px '+(h-size-y)+'px '+x+'px';\n        const start = w>=h?x:y,end=start+size;\n        edge.style.maskImage = 'linear-gradient(to '+(w>=h?'right':'bottom')+',transparent\
+    \ '+(start-distance)+'px,#000 '+start+'px,#000 '+end+'px,transparent '+(end+distance)+'px)';\n        edge.style.filter = distance===12?'none':'blur(16px)';\n\
+    \      }\n      layer('homepage-fill').style.backgroundImage = 'url(\"'+source+'\")';\n    };\n    paint(); const observer = new ResizeObserver(paint); observer.observe(element);\
+    \ observers.set(element,observer);\n  }\n  window.HomepageAppearance = {font, background};\n})();\n/*\n######################################################################################################################################################\n\
+    # ファイル   : custom.js\n#\n# ----------------------------------------------------------------------------------------------------------------------------------------------------\n\
+    # 【修正履歴】\n# V-001      : 2027/01/09                 Gamer-Iris   新規作成\n#\n######################################################################################################################################################\n\
+    */\n(() => {\n  let month = null;\n  let holidayNames = {};\n  let root;\n  // 選んだ時間帯の日付を端末の設定に依存せず取り出す。\n  const today = () => new Intl.DateTimeFormat('sv-SE',\
+    \ {timeZone: window.homepageDisplay?.timezone || 'Asia/Tokyo'}).format(new Date());\n  const node = (tag, text, className) => {\n    const value = document.createElement(tag);\n\
+    \    if (text !== undefined) value.textContent = text;\n    if (className) value.className = className;\n    return value;\n  };\n  // 外部応答は文字として挿入し、HTMLやスクリプトとして解釈しない。\n\
+    \  const put = (selector, text) => {const target = root.querySelector(selector); if (target) target.textContent = text;};\n  // 種類に応じたアイコンを組み立てる。\n  function\
+    \ outlineIcon(kind) {\n    const paths = [\n      'M3 3h18v5H3zM3 10h18v5H3zM3 17h18v4H3zM6 5.5h1m-1 7h1m-1 7h1',\n      'M3 3v18h19M6 16l5-6 4 3 6-8M18 5h3v3',\n\
+    \      'M7 6h10c3 0 5 5 5 11 0 2-2 3-4 1l-3-3H9l-3 3c-2 2-4 1-4-1C2 11 4 6 7 6zM7 8v6m-3-3h6m6-1h1m2 3h1',\n      'M9 18V5l11-3v13M9 6l11-3M9 18a3 2 0 1 1-3-2\
+    \ 3 2 0 0 1 3 2m11-3a3 2 0 1 1-3-2 3 2 0 0 1 3 2',\n      'M14 3a6 6 0 0 0-6 8l-6 7a2 2 0 0 0 4 3l7-7a6 6 0 0 0 8-7l-4 4-4-4 4-4z',\n      'M21 12a9 9 0 1 1-18\
+    \ 0 9 9 0 0 1 18 0M3 12h18M12 3c-6 5-6 13 0 18 6-5 6-13 0-18M5 6h14M5 18h14',\n      'M16 10a6 6 0 1 1-12 0 6 6 0 0 1 12 0m-1 5 6 6'\n    ];\n    const svg =\
+    \ document.createElementNS('http://www.w3.org/2000/svg', 'svg');\n    svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true'); svg.classList.add('outline-icon');\n\
+    \    const path = document.createElementNS(svg.namespaceURI, 'path'); path.setAttribute('d', paths[kind]); svg.append(path);\n    return svg;\n  }\n  // 表示中の月のカレンダーを描画する。\n\
+    \  function calendar() {\n    const current = today();\n    if (!month) month = current.slice(0, 7);\n    const [year, number] = month.split('-').map(Number);\n\
+    \    const start = new Date(Date.UTC(year, number - 1, 1)).getUTCDay();\n    const count = new Date(Date.UTC(year, number, 0)).getUTCDate();\n    put('.month-name',\
+    \ `${year}年${number}月`);\n    put('.current', new Intl.DateTimeFormat('ja-JP', {timeZone:window.homepageDisplay?.timezone || 'Asia/Tokyo',year:'numeric',month:'long',day:'numeric',weekday:'short'}).format(new\
+    \ Date()));\n    const grid = root.querySelector('.days');\n    grid.replaceChildren();\n    for (const day of ['日', '月', '火', '水', '木', '金', '土']) grid.append(node('span',\
+    \ day));\n    const cells = Math.ceil((start + count) / 7) * 7;\n    for (let index = 0; index < cells; index++) {\n      const date = new Date(Date.UTC(year,\
+    \ number - 1, index - start + 1));\n      const iso = date.toISOString().slice(0, 10), weekday = index % 7;\n      const cell = node('span', date.getUTCDate(),\
+    \ holidayNames[iso] || weekday === 0 ? 'sunday' : weekday === 6 ? 'saturday' : '');\n      if (!iso.startsWith(month)) cell.classList.add('adjacent-month');\n\
+    \      if (iso === current) cell.classList.add('today');\n      if (holidayNames[iso]) cell.title = holidayNames[iso];\n      grid.append(cell);\n    }\n    put('.holiday-status',\
+    \ Object.keys(holidayNames).some(date => date.startsWith(`${year}-`)) ? '' : 'この年の祝日は未取得です');\n  }\n  // 表示月を移動してカレンダーを更新する。\n  function moveMonth(delta) {\n\
+    \    const [year, value] = month.split('-').map(Number);\n    const date = new Date(Date.UTC(year, value - 1 + delta, 1));\n    month = date.toISOString().slice(0,\
+    \ 7);\n    calendar();\n  }\n  // 秒針と数字を同じ時間帯から更新する。\n  function clock() {\n    const text = new Intl.DateTimeFormat('ja-JP', {timeZone: window.homepageDisplay?.timezone\
+    \ || 'Asia/Tokyo', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'}).format(new Date());\n    put('.digital', text);\n    const [hour,\
+    \ minute, second] = text.split(':').map(Number);\n    for (const [name, angle] of [['hour', (hour % 12) * 30 + minute / 2], ['minute', minute * 6 + second / 10],\
+    \ ['second', second * 6]]) {\n      root.querySelector('.' + name + '-hand').style.transform = `rotate(${angle}deg)`;\n    }\n  }\n  const value = (number, unit)\
+    \ => number === null || number === undefined ? '未取得' : `${number}${unit}`;\n  const weatherKind = code => ({0:'晴れ',1:'晴れ時々曇り',2:'晴れ時々曇り',3:'曇り',45:'霧',48:'霧',51:'小雨',53:'小雨',55:'小雨',56:'小雨',57:'小雨',61:'雨',63:'雨',65:'雨',66:'雨',67:'雨',71:'雪',73:'雪',75:'雪',77:'雪',80:'雨',81:'雨',82:'雨',85:'雪',86:'雪',95:'雷',96:'雷',99:'雷'}[code]\
+    \ || '未取得');\n  const humidityState = amount => !Number.isFinite(amount) ? '未取得' : amount < 40 ? '乾燥' : amount <= 70 ? 'ふつう' : '高い';\n  // 自作の図形で全WMOコードを表し、湿度は色と水位を併用する。\n\
+    \  function weatherGraphic(code, kind = weatherKind(code), amount = null, night = false) {\n    const svg = document.createElementNS('http://www.w3.org/2000/svg',\
+    \ 'svg');\n    svg.setAttribute('viewBox', '-4 -4 40 40'); svg.classList.add('weather-graphic'); svg.setAttribute('aria-hidden', 'true');\n    const shape = (tag,\
+    \ attributes) => {const item = document.createElementNS(svg.namespaceURI, tag); for (const [key, value] of Object.entries(attributes)) item.setAttribute(key,\
+    \ value); svg.append(item);};\n    const cloud = () => shape('path', {d:'M7 22a6 6 0 0 1 0-12 8 8 0 0 1 15 1 5.5 5.5 0 0 1 0 11Z',fill:'#f1f5fa',stroke:'#aab8c8','stroke-width':.6});\n\
+    \    if (kind === '湿度') {\n      const state=humidityState(amount), color={'乾燥':'#ffb34d','ふつう':'#74d6ff','高い':'#2085e8','未取得':'#a3aab4'}[state];\n      shape('path',{d:'M16\
+    \ 3C12 10 6 16 6 22a10 10 0 0 0 20 0c0-6-6-12-10-19Z',fill:'none',stroke:color,'stroke-width':2});\n      if(state==='乾燥')shape('path',{d:'M10 27q6 5 12 0Z',fill:color});\n\
+    \      if(state==='ふつう')shape('path',{d:'M8 20h16v2a8 8 0 0 1-16 0Z',fill:color});\n      if(state==='高い')shape('path',{d:'M16 7C12 13 8 17 8 22a8 8 0 0 0 16\
+    \ 0c0-5-4-9-8-15Z',fill:color});\n    } else if(kind==='傘') {\n      const color=!Number.isFinite(amount)?'#a3aab4':amount<40?'#89d9ff':amount<=70?'#40acff':'#1476dc';\n\
+    \      shape('path',{d:'M3 17a13 13 0 0 1 26 0q-4-4-8 0-5-4-10 0-4-4-8 0Z',fill:color});\n      shape('path',{d:'M16 3v24q0 5-5 2',fill:'none',stroke:color,'stroke-width':2});\n\
+    \    } else if(kind==='風') shape('path',{d:'M3 11h18q7 0 5-5t-6 0M3 17h24M3 23h15q7 0 5 5t-6 0',fill:'none',stroke:'#73e2d5','stroke-width':2,'stroke-linecap':'round'});\n\
+    \    else if(kind==='未取得') {shape('circle',{cx:16,cy:16,r:10,fill:'none',stroke:'#a3aab4','stroke-width':2});shape('path',{d:'M9 16h14',stroke:'#a3aab4','stroke-width':2});}\n\
+    \    else {\n      if(kind.startsWith('晴れ')) {\n        if(night) shape('path',{d:'M23 3a13 13 0 1 0 6 20A12 12 0 0 1 23 3Z',fill:'#ffe79b'});\n        else {shape('circle',{cx:16,cy:13,r:7,fill:'#ffb13b'});for(let\
+    \ i=0;i<8;i++){const r=i*Math.PI/4;shape('path',{d:`M${16+10*Math.cos(r)} ${13+10*Math.sin(r)}L${16+13*Math.cos(r)} ${13+13*Math.sin(r)}`,stroke:'#ffb13b','stroke-width':2});}}\n\
+    \      }\n      if(kind==='晴れ時々曇り')for(const part of [...svg.children])part.setAttribute('transform','translate(-3 -3) scale(.85)');\n      if(kind!=='晴れ')cloud();\n\
+    \      if(kind==='霧')for(const y of [23,27,31])shape('path',{d:`M3 ${y}h26`,stroke:'#bacbd8','stroke-width':1.5});\n      if(kind==='雪')for(const x of [8,17,26])shape('path',{d:`M${x}\
+    \ 24v7m-3-3.5h6m-5-2 4 4m0-4-4 4`,stroke:'#a4eaff','stroke-width':1.2});\n      if(kind==='小雨'||kind==='雨')for(const x of (kind==='小雨'?[10,23]:[7,17,27]))shape('path',{d:`M${x}\
+    \ 23q-5 7-1 8t1-8Z`,fill:'#45adff'});\n      if(kind==='雷')shape('path',{d:'M16 19h8l-6 7h5L12 32l4-8h-5Z',fill:'#ffde45'});\n    }\n    return svg;\n  }\n  const\
+    \ twoDigitDate = (date, zone='UTC') => new Intl.DateTimeFormat('ja-JP',{timeZone:zone,month:'2-digit',day:'2-digit'}).format(date)+'（'+new Intl.DateTimeFormat('ja-JP',{timeZone:zone,weekday:'short'}).format(date)+'）';\n\
+    \  // 天気の取得結果を画面に表示する。\n  function showWeather(data) {\n    const forecast = root.querySelector('.forecast');\n    forecast.replaceChildren();\n    if (!data.value)\
+    \ {put('.weather-status', '天気を取得できません。後で自動更新します。'); return;}\n    const {current, daily} = data.value;\n    put('.temperature', value(current.temperature_2m,\
+    \ '°C'));\n    root.querySelector('.weather-icon').replaceChildren(weatherGraphic(current.weather_code, weatherKind(current.weather_code), null, current.is_day\
+    \ === 0));\n    put('.condition', weatherKind(current.weather_code));\n    const details=root.querySelector('.weather-details'); details.replaceChildren();\n\
+    \    for(const [kind,number,unit,label] of [['湿度',current.relative_humidity_2m,'%', '湿度'],['傘',daily[0]?.precipitation_probability_max,'%', '降水確率'],['風',current.wind_speed_10m,'m/s',\
+    \ '風速']]) {\n      const cell=node('span'), description=label+' '+value(number,unit)+(kind==='湿度'?'（'+humidityState(number)+'）':'');\n      cell.title=description;cell.setAttribute('aria-label',description);cell.append(weatherGraphic(null,kind,number),node('span',(kind==='傘'?'降水':label)+'\
+    \ '+value(number,unit)));details.append(cell);\n    }\n    const headings=node('div',undefined,'forecast-head');headings.append(node('span',''),node('span',''),node('span','最高\
+    \ / 最低'),node('span','降水'));forecast.append(headings);\n    for (const row of daily) {\n      const date = new Date(row.date + 'T00:00:00Z');\n      const weekday\
+    \ = new Intl.DateTimeFormat('ja-JP', {timeZone: 'UTC', weekday: 'short'}).format(date);\n      const day = twoDigitDate(date);\n      const line = node('div');\n\
+    \      const className = holidayNames[row.date] || weekday === '日' ? 'sunday' : weekday === '土' ? 'saturday' : '';\n      const temperature = number => Number.isFinite(number)\
+    \ ? number.toFixed(1)+'°C' : '未取得';\n      line.className='forecast-row';\n      line.append(node('span',day,className),weatherGraphic(row.weather_code),node('span',temperature(row.temperature_2m_max),'high'),node('span','/','divider'),node('span',temperature(row.temperature_2m_min),'low'),weatherGraphic(null,'傘',row.precipitation_probability_max),node('span',value(row.precipitation_probability_max,'%'),'probability'));\n\
+    \      forecast.append(line);\n    }\n    put('.weather-status', data.stale ? '前回取得した天気です' : 'Open-Meteo');\n  }\n  // ニュースの取得結果を画面に表示する。\n  function showNews(data)\
+    \ {\n    const list = root.querySelector('.news-items');\n    list.replaceChildren();\n    if (!data.value) {list.append(node('p', 'ニュースを取得できません。後で自動更新します。'));\
+    \ return;}\n    for (const item of data.value.slice(0, 5)) {\n      const row = node('div', undefined, 'news-item');\n      const link = node('a', item.title);\n\
+    \      const url = new URL(item.url);\n      if (url.protocol !== 'https:' || !['www.4gamer.net','gihyo.jp'].includes(url.hostname)) continue;\n      link.href\
+    \ = url.href;\n      link.target = '_blank';\n      link.rel = 'noopener noreferrer';\n      let picture = node('span', undefined, 'news-placeholder '+(item.source==='gihyo.jp'?'news-it':'news-game'));\
+    \ picture.innerHTML=item.source==='gihyo.jp'?'<svg viewBox=\"0 0 32 32\"><rect x=\"4\" y=\"5\" width=\"24\" height=\"17\" rx=\"2\"/><path d=\"M16 22v5M10 27h12M12\
+    \ 10l-4 4 4 4m8-8 4 4-4 4\"/></svg>':'<svg viewBox=\"0 0 32 32\"><path d=\"M9 9h14q5 0 6 14 0 6-7-1H10q-7 7-7 1Q4 9 9 9Z M10 12v8m-4-4h8m7-2h1m3 4h1\"/></svg>';\n\
+    \      if (item.source !== 'gihyo.jp' && typeof item.image === 'string' && /^data:image\\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(item.image) && item.image.length\
+    \ < 175000) {\n        picture = node('img');\n        picture.src = item.image;\n        picture.alt = '';\n        picture.loading = 'lazy';\n        picture.referrerPolicy\
+    \ = 'no-referrer';\n      }\n      const headline=node('div',undefined,'news-headline');headline.append(link,node('small',item.source || '4Gamer','news-source'));\n\
+    \      row.append(picture,headline,node('time',item.date?twoDigitDate(new Date(item.date),window.homepageDisplay?.timezone || 'Asia/Tokyo'):'日付未取得'));\n     \
+    \ list.append(row);\n    }\n    if (data.stale) list.append(node('p', '前回取得したニュースです'));\n  }\n  // 各取得を独立させ、1つの失敗でほかの部品を消さない。\n  async function refresh() {\n\
+    \    for (const [name, display] of [['weather', showWeather], ['news', showNews], ['holidays', data => {holidayNames = data.value || {}; calendar();}]]) {\n \
+    \     fetch(`/information/${name}`, {credentials: 'omit', redirect: 'error'}).then(response => {\n        if (!response.ok) throw Error('unavailable');\n    \
+    \    return response.json();\n      }).then(display).catch(() => display({value: null, stale: true}));\n    }\n  }\n  // Homepageが描いた分類の手前に、追加情報欄を1回だけ作る。\n  function\
+    \ install() {\n    const groups = document.getElementById('layout-groups') || document.getElementById('services');\n    if (!groups || document.getElementById('homepage-information'))\
+    \ return false;\n    root = node('aside', undefined, 'information');\n    root.id = 'homepage-information';\n    root.innerHTML = '<div class=\"clock-calendar\"\
+    ><section><h2><span class=\"symbol\">◷</span>時刻</h2><div class=\"clock\"><i class=\"hour-hand\"></i><i class=\"minute-hand\"></i><i class=\"second-hand\"></i></div><p\
+    \ class=\"digital\"></p></section><section><h2><span class=\"symbol\">▦</span>カレンダー</h2><nav><button type=\"button\" class=\"previous\" aria-label=\"前の月\">‹</button><b\
+    \ class=\"month-name\"></b><button type=\"button\" class=\"next\" aria-label=\"次の月\">›</button></nav><div class=\"days\"></div><button type=\"button\" class=\"\
+    current\" aria-label=\"今日へ戻る\"></button><small class=\"holiday-status\"></small></section></div><section><h2><span class=\"symbol\">☼</span><span class=\"weather-heading\"\
+    >今日の天気（東京）</span></h2><div class=\"weather-current\"><span class=\"weather-icon\"></span><div><p class=\"temperature\">未取得</p><p class=\"condition\"></p></div></div><p\
+    \ class=\"weather-details\"></p><h2 class=\"week-title\">今週の天気</h2><div class=\"forecast\"></div><small class=\"weather-status\">取得中</small></section><section\
+    \ class=\"news-panel\"><h2><span class=\"symbol\">▥</span>オタク系 NEWS（直近）</h2><div class=\"news-items\">取得中</div><a class=\"news-more\" href=\"https://www.4gamer.net/\"\
+    \ target=\"_blank\" rel=\"noopener noreferrer\">4Gamer</a><a class=\"news-more\" href=\"https://gihyo.jp/\" target=\"_blank\" rel=\"noopener noreferrer\">gihyo.jp</a></section>';\n\
+    \    for (let hour = 1; hour <= 12; hour++) {\n      const mark = node('span', undefined, 'clock-mark');\n      mark.style.setProperty('--angle', `${hour * 30}deg`);\n\
+    \      const label = node('span', hour, 'clock-label');\n      const angle = hour * Math.PI / 6;\n      label.style.cssText = `left:${50 + 43 * Math.sin(angle)}%;top:${50\
+    \ - 43 * Math.cos(angle)}%;transform:translate(-50%,-50%)`;\n      root.querySelector('.clock').append(mark, label);\n    }\n    const display = window.homepageDisplay\
+    \ || {title: 'Gamer-Iris LAB', subtitle: 'My Infrastructure & Services'};\n    const bar = node('header', undefined, 'homepage-brandbar');\n    const brand =\
+    \ node('div', undefined, 'homepage-brand');\n    const logo = node('img'); logo.src = '/images/logo-lab.svg'; logo.alt = '';\n    const titles = node('div');\
+    \ titles.append(node('h1', display.title), node('p', display.subtitle));\n    brand.append(logo, titles);\n    const search = node('form', undefined, 'homepage-search');\n\
+    \    search.setAttribute('role', 'search');\n    const google = node('img'); google.src = '/images/logo-google.svg'; google.alt = '';\n    const input = node('input');\
+    \ input.type = 'search'; input.placeholder = 'Google で検索...'; input.autocomplete = 'off'; input.name = 'q'; input.setAttribute('aria-label', 'Google検索');\n  \
+    \  const submit = node('button'); submit.append(outlineIcon(6)); submit.type = 'submit'; submit.setAttribute('aria-label', '検索');\n    search.append(google, input,\
+    \ submit);\n    search.onsubmit = event => {event.preventDefault(); if (input.value.trim()) window.open('https://www.google.com/search?' + new URLSearchParams({q:\
+    \ input.value}).toString(), '_blank', 'noopener,noreferrer');};\n    const gear = node('a', '⚙', 'homepage-settings-link');\n    gear.href = window.homepageDisplay?.settingsURL\
+    \ || '#'; gear.target = '_blank'; gear.rel = 'noopener noreferrer'; gear.setAttribute('aria-label', 'Homepageの設定');\n    bar.append(brand, search, gear); groups.before(bar);\n\
+    \    const layout = node('div', undefined, 'homepage-layout');\n    groups.before(layout);\n    layout.append(root, groups);\n    const colors = ['#72d3ff', '#70f4b1',\
+    \ '#cd9cff', '#ffadd7', '#ffd18c', '#73edff'];\n    [...groups.children].forEach((group, index) => {\n      group.classList.add('service-group');\n      group.style.setProperty('--group-color',\
+    \ colors[index % colors.length]);\n      const heading = group.querySelector('h2,h3');\n      if (heading) heading.prepend(outlineIcon(index % 6));\n    });\n\
+    \    groups.querySelectorAll('.service').forEach(service => {\n      const link = service.querySelector('a[href]');\n      if (link) {link.target = '_blank';\
+    \ link.rel = 'noopener noreferrer';}\n      else {const inner = service.firstElementChild; if (inner) {inner.classList.add('homepage-disabled'); inner.setAttribute('aria-disabled',\
+    \ 'true');}}\n    });\n    const statusLabels = {up: '稼働中', down: '停止中', unknown: '確認中'};\n    groups.querySelectorAll('.service').forEach(service => {\n    \
+    \  const icon = service.querySelector('.service-icon');\n      if (!icon) return;\n      const badge = node('span', undefined, 'link-state');\n      badge.dataset.state\
+    \ = 'unknown'; badge.title = statusLabels.unknown;\n      badge.setAttribute('role', 'img'); badge.setAttribute('aria-label', statusLabels.unknown);\n      icon.append(badge);\n\
+    \    });\n    const updateStates = async () => {\n      try {\n        const response = await fetch('/information/status', {credentials:'omit', redirect:'error'});\n\
+    \        if (!response.ok) throw Error('unavailable');\n        const rows = await response.json();\n        if (!Array.isArray(rows) || rows.length > 100) throw\
+    \ Error('invalid');\n        for (const row of rows) {\n          if (!Object.hasOwn(statusLabels, row.state) || !/^[a-z][a-z0-9-]{0,39}$/.test(row.id)) throw\
+    \ Error('invalid');\n          const badge = document.getElementById(row.id)?.querySelector('.link-state');\n          const label = row.state === 'unknown' &&\
+    \ row.checkedAt ? '確認対象外' : statusLabels[row.state];\n          if (badge) {badge.dataset.state = row.state; badge.title = label; badge.setAttribute('aria-label',\
+    \ label);}\n        }\n      } catch {groups.querySelectorAll('.link-state').forEach(badge => {badge.dataset.state='unknown'; badge.title=statusLabels.unknown;\
+    \ badge.setAttribute('aria-label',statusLabels.unknown);});}\n    };\n    updateStates(); setInterval(updateStates, 30000);\n    const footer = document.getElementById('footer');\n\
+    \    if (footer) footer.replaceChildren(node('span', '© ' + new Date().getFullYear() + ' Gamer-Iris LAB. All rights reserved.'), node('small', 'Weather: Open-Meteo\
+    \ · News: '+({both:'4Gamer / gihyo.jp',gihyo:'gihyo.jp','4gamer':'4Gamer'}[window.homepageNewsFeed] || '4Gamer / gihyo.jp')));\n    root.querySelector('.previous').onclick\
+    \ = () => moveMonth(-1);\n    root.querySelector('.next').onclick = () => moveMonth(1);\n    root.querySelector('.current').onclick = () => {month = null; calendar();};\n\
+    \    calendar();\n    clock();\n    let day = today();\n    setInterval(() => {clock(); if (day !== today()) {if (month === day.slice(0, 7)) month = today().slice(0,\
+    \ 7); day = today(); calendar();}}, 1000);\n    refresh();\n    setInterval(refresh, 1800000);\n    let composing = false;\n    document.addEventListener('compositionstart',\
+    \ () => {composing = true;});\n    document.addEventListener('compositionend', () => {composing = false;});\n    const savedScroll = sessionStorage.getItem('homepage-scroll');\n\
+    \    if (savedScroll) {\n      try {const point = JSON.parse(savedScroll); window.scrollTo(Number(point.x) || 0, Number(point.y) || 0);} catch {}\n      sessionStorage.removeItem('homepage-scroll');\n\
+    \    }\n    const tick = window.homepageRefresh({\n      minutes: display.refresh_minutes ?? 30, now: Date.now,\n      visible: () => document.visibilityState\
+    \ === 'visible', online: () => navigator.onLine,\n      editing: () => composing || [...document.querySelectorAll('input,textarea')].some(field => field.value.length\
+    \ > 0),\n      probe: async () => {\n        const controller = new AbortController();\n        const timeout = setTimeout(() => controller.abort(), 5000);\n\
+    \        try {const response = await fetch('/api/hash', {cache:'no-store', redirect:'error', credentials:'omit', signal:controller.signal}); return response.ok;}\n\
+    \        finally {clearTimeout(timeout);}\n      },\n      reload: () => {sessionStorage.setItem('homepage-scroll', JSON.stringify({x:window.scrollX, y:window.scrollY}));\
+    \ window.location.reload();}\n    });\n    setInterval(tick, 1000);\n    document.addEventListener('visibilitychange', tick);\n    window.addEventListener('online',\
+    \ tick);\n    return true;\n  }\n  // 表示の初期化と情報の取得を開始する。\n  async function boot() {\n    let configuration;\n    try {\n      const controller = new AbortController(),\
+    \ timer = setTimeout(() => controller.abort(), 5000);\n      try {\n        const response = await fetch('/information/config', {credentials:'omit', redirect:'error',\
+    \ cache:'no-store', signal:controller.signal});\n        if (!response.ok) throw Error('configuration unavailable');\n        configuration = await response.json();\n\
+    \        if (!Array.isArray(configuration.links) || configuration.links.length > 100) throw Error('configuration rejected');\n        window.homepageDisplay =\
+    \ {...window.homepageDisplay, ...configuration, refresh_minutes:configuration.refreshMinutes};\n      } finally {clearTimeout(timer);}\n    } catch {configuration\
+    \ = null;}\n    const begin = () => {\n      const groups = document.getElementById('layout-groups') || document.getElementById('services');\n      if (!groups)\
+    \ return false;\n      if (configuration) {\n        const sections = new Map();\n        for (const link of configuration.links.filter(link => link.visible))\
+    \ {\n          if (!/^[a-z][a-z0-9-]{0,39}$/.test(link.id) || !/^[a-z0-9-]+$/.test(link.icon)) continue;\n          if (!sections.has(link.group)) {const section\
+    \ = node('section', undefined, 'service-group'); section.append(node('h2', link.group), node('ul')); sections.set(link.group, section);}\n          const service\
+    \ = node('li', undefined, 'service'); service.id = link.id;\n          const anchor = node(link.url ? 'a' : 'div', undefined, link.url ? '' : 'homepage-disabled');\n\
+    \          if (link.url) {const parsed = new URL(link.url); if (!['http:', 'https:'].includes(parsed.protocol) || parsed.username || parsed.password) continue;\
+    \ anchor.href = parsed.href; anchor.target = '_blank'; anchor.rel = 'noopener noreferrer';}\n          const icon = node('span', undefined, 'service-icon'), image\
+    \ = node('img'); image.src = '/images/logo-' + link.icon + '.svg'; image.alt = ''; icon.append(image);\n          anchor.append(icon, node('span', link.name,\
+    \ 'service-name')); service.append(anchor); sections.get(link.group).querySelector('ul').append(service);\n        }\n        groups.replaceChildren(...sections.values());\n\
+    \        window.HomepageAppearance?.font(configuration.font);\n        const backdrop = document.getElementById('background');\n        document.documentElement.dataset.homepageBackground\
+    \ = configuration.background;\n        window.homepageNewsFeed = configuration.newsFeed;\n        const credit=document.querySelector('#footer small');\n    \
+    \    if(credit)credit.textContent='Weather: Open-Meteo · News: '+({both:'4Gamer / gihyo.jp',gihyo:'gihyo.jp', '4gamer':'4Gamer'}[configuration.newsFeed] || '4Gamer\
+    \ / gihyo.jp');\n        if (backdrop && ['starlit-lake', 'flame-warrior', 'uploaded'].includes(configuration.background)) {\n          const source = configuration.background\
+    \ === 'uploaded' ? '/information/background' : '/images/' + configuration.background + '.webp';\n          backdrop.style.backgroundImage = 'linear-gradient(#000000'\
+    \ + Math.round(configuration.darkness * 255 / 100).toString(16).padStart(2,'0') + ',#000000' + Math.round(configuration.darkness * 255 / 100).toString(16).padStart(2,'0')\
+    \ + '),url(\"' + source + '\")';\n          window.HomepageAppearance?.background(backdrop, configuration, source);\n        }\n      }\n      return install();\n\
+    \    };\n    if (!begin()) {const observer = new MutationObserver(() => {if (begin()) observer.disconnect();}); observer.observe(document.documentElement, {childList:true,\
+    \ subtree:true});}\n  }\n  boot();\n})();\n"
+  custom.css: '/*
+
+    ######################################################################################################################################################
+
+    # ファイル   : custom.css
+
+    #
+
+    # ----------------------------------------------------------------------------------------------------------------------------------------------------
+
+    # 【修正履歴】
+
+    # V-001      : 2027/01/09                 Gamer-Iris   新規作成
+
+    #
+
+    ######################################################################################################################################################
+
+    */
+
+    /* ホーム画面の配置と表示幅に応じた見た目を指定する。 */
+
+    * {box-sizing:border-box}
+
+    body {margin:0;color:#fff;font-family:Arial,"Yu Gothic",sans-serif;text-shadow:-1px 0 #080f1c,1px 0 #080f1c,0 -1px #080f1c,0 1px #080f1c}
+
+    #background {position:fixed!important;inset:0!important;z-index:-1!important;background-size:cover!important;filter:none!important;opacity:1!important}
+
+    #page_container {padding:0!important;margin:0!important;max-width:none!important}
+
+    #information-widgets,#bookmarks,#widgets-wrap {display:none!important}
+
+    .homepage-brandbar {height:80px;display:grid;grid-template-columns:382px minmax(200px,828px);gap:20px;padding:12px 16px;align-items:center}
+
+    .homepage-brand {display:flex;gap:12px;align-items:center;min-width:0}
+
+    .homepage-brand img {width:58px;height:58px}
+
+    .homepage-brand h1 {font-size:28px;line-height:1.1;margin:0;color:#b385ff;font-weight:700;letter-spacing:.3px}
+
+    .homepage-brand p {font-size:14px;margin:6px 0 0}
+
+    .homepage-search {display:flex;align-items:center;border:1px solid #9b7bd355;border-radius:6px;height:48px;padding:0 15px;background:#171c4226;gap:18px}
+
+    .homepage-search img {width:24px;height:24px}
+
+    .homepage-search input {background:none;border:0;outline:0;color:white;font:inherit;flex:1;min-width:0;text-shadow:inherit}
+
+    .homepage-search input::placeholder {color:#d7d2e7}
+
+    .homepage-search:focus-within {outline:2px solid #c4a5ff}
+
+    .homepage-search button {border:0;background:none;color:white;font-size:23px;padding:0 5px}
+
+    .homepage-layout {display:grid;grid-template-columns:382px minmax(0,1fr);gap:10px;margin:2px 16px 0;height:calc(100vh - 132px);min-height:800px}
+
+    .homepage-layout #layout-groups,.homepage-layout #services {margin:0!important;padding:0!important;min-width:0;display:grid!important;grid-template-columns:1fr!important;grid-template-rows:1.1fr
+    1fr 1fr 1fr .9fr 1fr;gap:6px!important}
+
+    .homepage-layout .service-group {position:relative;background:#24285124!important;border:1px solid #b3bcdf28!important;border-radius:6px;padding:10px 12px!important;margin:0!important;min-width:0;min-height:0;display:flex;flex-direction:column}
+
+    .homepage-layout .service-group::before {content:"";position:absolute;left:8px;top:10px;bottom:10px;width:2px;background:var(--group-color);border-radius:3px}
+
+    .homepage-layout .service-group h2,.homepage-layout .service-group h3 {color:var(--group-color)!important;font-size:16px!important;font-weight:500;margin:0 0
+    8px 12px!important;line-height:25px;display:flex;gap:10px;align-items:center}
+
+    .group-symbol {font-size:24px;line-height:25px}
+
+    .homepage-layout .service-group > div,.homepage-layout .service-group > ul {padding:0!important;margin:0!important;min-height:0}
+
+    .homepage-layout .service-group ul {display:grid!important;grid-template-columns:repeat(8,minmax(0,1fr))!important;gap:14px!important;list-style:none!important;margin:0
+    2px 0 12px!important;flex:1;align-items:stretch}
+
+    .homepage-layout .service {background:#9b9ed00b!important;border:1px solid #a5b1db14!important;border-radius:5px!important;min-width:0;padding:0!important;margin:0!important;color:#fff!important;box-shadow:none!important;display:flex;position:relative;align-items:stretch}
+
+    .homepage-layout .service > div {width:100%;height:100%}
+
+    .homepage-layout .service a,.homepage-layout .service .homepage-disabled {display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:8px
+    2px!important;width:100%;height:100%;text-decoration:none!important;color:white!important;background:none!important;min-width:0}
+
+    .homepage-layout .service:hover {background:#aeb9e51a!important}
+
+    .homepage-layout .service a:focus-visible {outline:2px solid #d0b2ff;border-radius:4px}
+
+    .homepage-layout .service img {width:50px!important;height:50px!important;object-fit:contain;background:none!important;padding:0!important;border-radius:0!important;filter:drop-shadow(0
+    2px 3px #15193666)}
+
+    .homepage-layout .service .service-icon {width:50px!important;height:50px!important;flex:none!important;margin:0!important;padding:0!important}
+
+    .homepage-layout .service .service-name {font-size:14px!important;font-weight:400!important;line-height:19px!important;text-align:center;margin:0!important;white-space:nowrap;max-width:100%}
+
+    .homepage-layout .service .service-description,.homepage-layout .service .service-tags {display:none!important}
+
+    .homepage-disabled {opacity:.55;cursor:default}
+
+    .information {display:grid;grid-template-rows:246px 328px minmax(0,1fr);gap:8px;font-size:14px;min-height:0;min-width:0;max-width:100%}
+
+    .information section {background:#24285126;border:1px solid #c1c9e333;border-radius:5px;padding:10px 16px;min-height:0;min-width:0}
+
+    .information h2 {font-size:15px;font-weight:500;margin:0 0 10px;line-height:23px;display:flex;align-items:center;gap:9px}
+
+    .information h2 .symbol {font-size:22px;color:#bf86ff}
+
+    .clock-calendar {display:grid;grid-template-columns:156px minmax(0,1fr);gap:8px}
+
+    .clock-calendar section {padding:10px 14px}
+
+    .information .clock {width:116px;height:116px;border:3px solid #8a94b333;border-radius:50%;position:relative;margin:12px auto 4px;background:#03092765}
+
+    .clock-mark {position:absolute;inset:4px;text-align:center;font-size:8px;transform:rotate(var(--angle))}
+
+    .clock-mark::before {content:"";position:absolute;left:50%;top:0;width:1px;height:5px;background:#e1e5ff}
+
+    .clock-label {position:absolute;font-size:10px;font-weight:bold}
+
+    .information .clock i {position:absolute;left:54px;bottom:54px;transform-origin:bottom;display:block;width:3px;background:white;border-radius:2px}
+
+    .information .hour-hand {height:28px}
+
+    .information .minute-hand {height:44px}
+
+    .information .clock .second-hand {height:49px;width:1px;background:#b484ff}
+
+    .information .digital {text-align:center;font-size:27px;margin:10px -6px;line-height:1.3;font-variant-numeric:tabular-nums}
+
+    .information nav {display:flex;justify-content:space-between;align-items:center;gap:3px;height:28px}
+
+    .information button {border:0;padding:0 3px;background:none;color:#c18dff;font-size:25px;cursor:pointer}
+
+    .information button:focus-visible,.information a:focus-visible {outline:2px solid #e2bcff}
+
+    .information .days {display:grid;grid-template-columns:repeat(7,1fr);text-align:center;margin:5px -3px;font-size:13px;line-height:20px}
+
+    .information .days span {height:20px}
+
+    .information .sunday,.information .high {color:#ffacb3}
+
+    .information .saturday,.information .low {color:#89d7ff}
+
+    .information .today {background:#8e4ae4;border-radius:50%;color:white}
+
+    .information .current {display:block;font-size:14px;color:white;margin:8px auto 0;line-height:20px}
+
+    .information .holiday-status {display:block;font-size:10px;color:#ddd3ef;text-align:center}
+
+    .weather-current {display:flex;align-items:center;justify-content:center;gap:50px;height:59px}
+
+    .weather-current .weather-icon {font-size:45px;line-height:1}
+
+    .weather-current .temperature {font-size:27px;line-height:29px;margin:0;text-align:center}
+
+    .weather-current .condition {font-size:14px;text-align:center;margin:3px 0}
+
+    .weather-details {font-size:12px;white-space:nowrap;text-align:center;margin:8px -5px 12px}
+
+    .information .week-title {font-size:14px;margin:0 0 4px;border-top:1px solid #bbc4ee22;padding-top:6px}
+
+    .forecast > div {display:grid;grid-template-columns:92px 32px 1fr 47px;gap:4px;align-items:center;height:22px;font-size:13px}
+
+    .forecast .temperatures {text-align:center}
+
+    .forecast .rain {text-align:right;white-space:nowrap;font-size:12px}
+
+    .information .weather-status {font-size:10px;display:block;text-align:right;line-height:13px}
+
+    .information .news-panel {display:flex;flex-direction:column;padding-top:9px;padding-bottom:9px}
+
+    .news-panel h2 {color:#d4a7ff;margin-bottom:2px}
+
+    .news-items {flex:1;min-height:0;display:flex;flex-direction:column}
+
+    .news-item {display:flex;gap:8px;border-bottom:1px solid #b6bee722;padding:4px 0;align-items:center;min-height:0;flex:1}
+
+    .news-item a {flex:1;font-size:11px;line-height:1.5;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+
+    .information a {color:inherit;text-decoration:none}
+
+    .information a:hover {text-decoration:underline}
+
+    .news-item img,.news-placeholder {width:34px;height:34px;object-fit:cover;flex-shrink:0;border-radius:3px}
+
+    .news-item time {font-size:11px;white-space:nowrap}
+
+    .news-placeholder {background:#57538d77;display:grid;place-items:center;color:#e3cdff}
+
+    .news-more {text-align:center;color:#d8acff!important;font-size:14px;line-height:22px;padding-top:5px}
+
+    #footer {position:static!important;background:none!important;padding:12px 16px!important;text-align:center!important;font-size:14px!important;color:#ddd5ef!important;height:50px!important;margin:0!important;display:block!important}
+
+    #footer small {font-size:10px;display:block;color:#d0cce0}
+
+    @media(max-width:1100px) and (min-width:701px){.homepage-layout{grid-template-columns:340px minmax(0,1fr)}.homepage-layout .service-group ul{gap:5px!important}.homepage-layout
+    .service img{width:36px!important;height:36px!important}.homepage-layout .service .service-name{font-size:10px!important}.homepage-brandbar{grid-template-columns:340px
+    1fr}}
+
+    @media(max-width:700px){.homepage-brandbar{height:auto;display:flex;flex-direction:column;align-items:stretch;padding:12px;gap:12px}.homepage-brand h1{font-size:26px}.homepage-search{height:46px}.homepage-layout{display:flex;flex-direction:column;height:auto;min-height:0;margin:2px
+    12px 0;gap:10px}.information{grid-template-rows:246px 328px 298px}.clock-calendar{grid-template-columns:42% 1fr}.homepage-layout #layout-groups,.homepage-layout
+    #services{display:flex!important;flex-direction:column!important;gap:8px!important}.homepage-layout .service-group{padding:10px 8px!important}.homepage-layout
+    .service-group ul{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:6px!important}.homepage-layout .service a,.homepage-layout .service .homepage-disabled{min-height:88px;gap:7px}.homepage-layout
+    .service img{width:42px!important;height:42px!important}.homepage-layout .service .service-name{font-size:11px!important;white-space:normal}#footer{height:auto!important;padding:16px
+    8px!important;font-size:12px!important}}
+
+
+    body {background-color:#080f1c}
+
+    .homepage-layout .service-icon {position:relative}
+
+    .homepage-layout #tailscale img,.homepage-layout #x img,.homepage-layout #github img {filter:invert(1) drop-shadow(0 1px 2px #0008)}
+
+    .weather-current {height:52px}
+
+    .forecast > div {height:20px}
+
+    .link-state {position:absolute;right:-3px;bottom:-3px;width:13px;height:13px;border:2px solid #e1e5f2;border-radius:50%;box-shadow:0 0 0 1px #10182a;background:#9ca3af}
+
+    .link-state[data-state=up] {background:#22c55e}
+
+    .link-state[data-state=down] {background:#ef4444}
+
+    @media(max-width:700px){.information section,.homepage-layout .service-group {background:#0d143c80!important}}
+
+
+    .homepage-brandbar {grid-template-columns:382px minmax(0,1fr) 42px}
+
+    .homepage-settings-link {font-size:28px;color:#fff;text-align:center;text-decoration:none}
+
+    .outline-icon {width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+
+    .news-item a {display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;min-width:0}
+
+    .adjacent-month {color:#b6bad0}
+
+    .weather-graphic {width:24px;height:24px;display:inline-block;vertical-align:middle}
+
+    .weather-current .weather-graphic {width:48px;height:48px}
+
+    .rain .weather-graphic {width:12px;height:15px;margin-right:2px}
+
+    .information {font-weight:400}
+
+    .homepage-layout #proxmox1 img,.homepage-layout #proxmox2 img,.homepage-layout #proxmox3 img,.homepage-layout #amazon img,.homepage-layout #yahoo img,.homepage-layout
+    #phpmyadmin img {filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff)}
+
+    .homepage-layout #phpmyadmin img {width:58px!important;height:58px!important}
+
+    .homepage-layout #layout-groups,.homepage-layout #services {grid-template-rows:repeat(6,minmax(0,1fr))!important;min-height:0;height:100%}
+
+    .information .days > span:first-child {color:#ffacb3}
+
+    .information .days > span:nth-child(7) {color:#89d7ff}
+
+    @media(max-width:700px){.homepage-settings-link{align-self:flex-end}.homepage-layout #phpmyadmin img{width:48px!important;height:48px!important}}
+
+
+    .homepage-layout {column-gap:10px;grid-template-columns:382px minmax(0,1fr)}
+
+    .information {width:100%;overflow:hidden}
+
+    .information .forecast-row {display:grid;grid-template-columns:90px 24px 55px 8px 55px 18px 34px;gap:2px;font-variant-numeric:tabular-nums;font-size:12px}
+
+    .forecast-row .high,.forecast-row .low,.forecast-row .probability {text-align:right;white-space:nowrap}
+
+    .forecast-row .divider {text-align:center}
+
+    .forecast-row .weather-graphic {width:18px;height:18px}
+
+    .information .forecast-head {display:grid;grid-template-columns:90px 24px 122px 54px;gap:2px;font-size:10px;height:16px;text-align:center}
+
+    .weather-details {display:flex;justify-content:space-between;align-items:center;gap:8px;margin:5px 0 8px}
+
+    .weather-details > span {display:flex;align-items:center;gap:4px;font-variant-numeric:tabular-nums}
+
+    .weather-details .weather-graphic {width:18px;height:20px}
+
+    .news-headline {min-width:0;flex:1}
+
+    .news-source {display:block;font-size:9px;color:#d6dce8}
+
+    .news-item time {font-size:10px}
+
+    .news-placeholder svg {width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+    .news-game {color:#dab1ff;background:#56358380}.news-it {color:#8ee6f4;background:#175c7380}
+
+    .news-more {display:inline-block;font-size:11px;line-height:16px;padding-top:0}
+
+    @media(max-width:700px){.information .forecast-row{grid-template-columns:85px 22px 52px 7px 52px 17px 33px;gap:2px}.information .forecast-head{grid-template-columns:85px
+    22px 115px 52px;gap:2px}}
+
+
+    :root {--homepage-flame-panel-alpha:.76;--homepage-upload-panel-alpha:.86}
+
+    html[data-homepage-background="flame-warrior"] {--homepage-panel-alpha:var(--homepage-flame-panel-alpha)}
+
+    html[data-homepage-background="uploaded"] {--homepage-panel-alpha:var(--homepage-upload-panel-alpha)}
+
+    html[data-homepage-background="flame-warrior"] .information section,html[data-homepage-background="flame-warrior"] .service-group,html[data-homepage-background="uploaded"]
+    .information section,html[data-homepage-background="uploaded"] .service-group {background:rgb(13 20 44 / var(--homepage-panel-alpha))!important}
+
+    .information .forecast-row,.information .forecast-head {grid-template-columns:minmax(78px,1.4fr) 20px minmax(49px,1fr) 10px minmax(49px,1fr) 24px 34px;column-gap:3px}
+
+    .information .forecast-head > :nth-child(3) {grid-column:3/6}
+
+    .information .forecast-head > :nth-child(4) {grid-column:6/8}
+
+    .forecast-row .weather-graphic {justify-self:center}
+
+    .weather-details {gap:4px;font-size:11px}
+
+    .weather-status {display:block;line-height:12px;margin-top:2px;padding-bottom:4px}
+
+
+    .information .forecast-row {height:18px}
+
+    .information .forecast-row .low {justify-self:start;text-align:right;min-width:49px}
+
+    /*
+
+    ######################################################################################################################################################
+
+    # ファイル   : appearance.css
+
+    #
+
+    # ----------------------------------------------------------------------------------------------------------------------------------------------------
+
+    # 【修正履歴】
+
+    # V-001      : 2027/01/09                 Gamer-Iris   新規作成
+
+    #
+
+    ######################################################################################################################################################
+
+    */
+
+    /* 背景画像の位置と重なり方を指定する。 */
+
+    .homepage-contained {overflow:hidden;isolation:isolate}
+
+    .homepage-background-layer {position:absolute;pointer-events:none;z-index:-1}
+
+    .homepage-fill {inset:-50%;background-position:center;background-size:cover;filter:blur(180px);transform:scale(1.3);opacity:.85}
+
+    .homepage-edge {inset:0;border-image-slice:1 fill;border-image-repeat:stretch}
+
+    .homepage-person {background-size:contain;background-repeat:no-repeat}
+
+    .homepage-shade {inset:0}
+
+    #preview-content {position:relative}
+
+    .homepage-brand h1,.service-group h2,.service-group h3,body>main>h1,#preview-content h2 {font-family:var(--homepage-heading-font,inherit)}
+
+    .digital,.forecast,.weather-current,.weather-details {font-variant-numeric:tabular-nums}
+
+    @media(min-width:1101px) and (max-width:1200px){.homepage-layout .service-group ul{gap:5px!important}.homepage-layout .service .service-name{font-size:10px!important;letter-spacing:-.2px;white-space:normal;overflow-wrap:anywhere}}
+
+
+    #background {background-position:50% 50%!important}
+
+    @media(max-width:700px){#background{background-position:50% 50%!important}}
+
+    '
+  location.json: '{"name": "\u6771\u4eac", "latitude": 35.68, "longitude": 139.76}'
+  runtime.json: '{"display": {"title": "Gamer-Iris LAB", "subtitle": "My Infrastructure & Services", "background": "starlit-lake", "font": "noto", "positionDesktop":
+    "center", "positionMobile": "center", "darkness": 20, "timezone": "Asia/Tokyo", "refreshMinutes": 30, "newsFeed": "both", "location": {"name": "東京", "latitude":
+    35.68, "longitude": 139.76}, "links": [{"id": "proxmox1", "name": "Proxmox 1", "group": "Infrastructure", "url": "https://proxmox1.gamer-iris.com/", "icon": "proxmox",
+    "visible": true}, {"id": "proxmox2", "name": "Proxmox 2", "group": "Infrastructure", "url": "https://proxmox2.gamer-iris.com/", "icon": "proxmox", "visible":
+    true}, {"id": "proxmox3", "name": "Proxmox 3", "group": "Infrastructure", "url": "https://proxmox3.gamer-iris.com/", "icon": "proxmox", "visible": true}, {"id":
+    "router", "name": "Buffalo Router", "group": "Infrastructure", "url": "http://192.168.11.1/", "icon": "router", "visible": true}, {"id": "truenas", "name": "TrueNAS",
+    "group": "Infrastructure", "url": "https://truenas.gamer-iris.com/", "icon": "truenas", "visible": true}, {"id": "argocd", "name": "ArgoCD", "group": "Infrastructure",
+    "url": "https://argocd.gamer-iris.com/", "icon": "argo-cd", "visible": true}, {"id": "cloudflare", "name": "Cloudflare", "group": "Infrastructure", "url": "https://www.cloudflare.com/",
+    "icon": "cloudflare", "visible": true}, {"id": "tailscale", "name": "Tailscale", "group": "Infrastructure", "url": "https://tailscale.com/", "icon": "tailscale",
+    "visible": true}, {"id": "grafana1", "name": "Grafana 1", "group": "Monitoring", "url": "https://grafana.gamer-iris.com/d/efa86fd1d0c121a26444b636a3f509a8", "icon":
+    "grafana", "visible": true}, {"id": "grafana2", "name": "Grafana 2", "group": "Monitoring", "url": "https://grafana.gamer-iris.com/d/058020e04168bfdea0c52269cb699df2",
+    "icon": "grafana", "visible": true}, {"id": "grafana3", "name": "Grafana 3", "group": "Monitoring", "url": "https://grafana.gamer-iris.com/d/919b92a8e8041bd567af9edab12c840c",
+    "icon": "grafana", "visible": true}, {"id": "prometheus", "name": "Prometheus", "group": "Monitoring", "url": "https://promethous.gamer-iris.com/", "icon": "prometheus",
+    "visible": true}, {"id": "minecraft", "name": "Minecraft", "group": "Minecraft", "url": "https://www.minecraft.net/", "icon": "minecraft", "visible": true}, {"id":
+    "papermc", "name": "PaperMC", "group": "Minecraft", "url": "https://papermc.io/", "icon": "papermc", "visible": true}, {"id": "bluemap1", "name": "BlueMap 1",
+    "group": "Minecraft", "url": "https://bluemap1.gamer-iris.com/", "icon": "bluemap", "visible": true}, {"id": "bluemap2", "name": "BlueMap 2", "group": "Minecraft",
+    "url": "https://bluemap2.gamer-iris.com/", "icon": "bluemap", "visible": true}, {"id": "navidrome", "name": "Navidrome", "group": "Media / Entertainment", "url":
+    "https://navidrome.gamer-iris.com/", "icon": "navidrome", "visible": true}, {"id": "youtube", "name": "YouTube", "group": "Media / Entertainment", "url": "https://www.youtube.com/",
+    "icon": "youtube", "visible": true}, {"id": "niconico", "name": "ニコニコ動画", "group": "Media / Entertainment", "url": "https://www.nicovideo.jp/", "icon": "niconico",
+    "visible": true}, {"id": "x", "name": "X (Twitter)", "group": "Media / Entertainment", "url": "https://x.com/", "icon": "twitter", "visible": true}, {"id": "phpmyadmin",
+    "name": "phpMyAdmin", "group": "Tools / Dev", "url": "https://phpmyadmin.gamer-iris.com/", "icon": "phpmyadmin", "visible": true}, {"id": "github", "name": "GitHub",
+    "group": "Tools / Dev", "url": "https://github.com/", "icon": "github", "visible": true}, {"id": "google", "name": "Google", "group": "Web / Info", "url": "https://www.google.com/",
+    "icon": "google", "visible": true}, {"id": "yahoo", "name": "Yahoo!", "group": "Web / Info", "url": "https://www.yahoo.co.jp/", "icon": "yahoo", "visible": true},
+    {"id": "amazon", "name": "Amazon", "group": "Web / Info", "url": "https://www.amazon.co.jp/", "icon": "amazon", "visible": true}, {"id": "wikipedia", "name":
+    "Wikipedia", "group": "Web / Info", "url": "https://www.wikipedia.org/", "icon": "wikipedia", "visible": true}, {"id": "distrowatch", "name": "DistroWatch", "group":
+    "Web / Info", "url": "https://distrowatch.com/", "icon": "distrowatch", "visible": true}, {"id": "chatgpt", "name": "ChatGPT", "group": "Web / Info", "url": "https://chatgpt.com/",
+    "icon": "chatgpt", "visible": true}, {"id": "claude", "name": "Claude", "group": "Web / Info", "url": "https://claude.ai/", "icon": "claude", "visible": true}]},
+    "icons": ["amazon", "argo-cd", "bluemap", "chatgpt", "claude", "cloudflare", "distrowatch", "github", "google", "grafana", "lab", "minecraft", "navidrome", "niconico",
+    "papermc", "phpmyadmin", "prometheus", "proxmox", "router", "tailscale", "truenas", "twitter", "wikipedia", "yahoo", "youtube"], "groups": ["Infrastructure",
+    "Monitoring", "Minecraft", "Media / Entertainment", "Tools / Dev", "Web / Info"], "targets": [{"id": "proxmox1", "link": "https://proxmox1.gamer-iris.com/", "url":
+    "https://pve-01.server.com:8006", "noTlsVerify": true, "requiresConnector": true}, {"id": "proxmox2", "link": "https://proxmox2.gamer-iris.com/", "url": "https://pve-04.server.com:8006",
+    "noTlsVerify": true, "requiresConnector": true}, {"id": "proxmox3", "link": "https://proxmox3.gamer-iris.com/", "url": "https://pve-05.server.com:8006", "noTlsVerify":
+    true, "requiresConnector": true}, {"id": "truenas", "link": "https://truenas.gamer-iris.com/", "url": "http://truenas-401.server.com", "noTlsVerify": false, "requiresConnector":
+    true}, {"id": "argocd", "link": "https://argocd.gamer-iris.com/", "url": "https://argocd-server.argocd.svc.cluster.local:443", "noTlsVerify": true, "requiresConnector":
+    true}, {"id": "grafana1", "link": "https://grafana.gamer-iris.com/d/efa86fd1d0c121a26444b636a3f509a8", "url": "http://monitoring-grafana.monitoring.svc.cluster.local:80",
+    "noTlsVerify": false, "requiresConnector": true}, {"id": "grafana2", "link": "https://grafana.gamer-iris.com/d/058020e04168bfdea0c52269cb699df2", "url": "http://monitoring-grafana.monitoring.svc.cluster.local:80",
+    "noTlsVerify": false, "requiresConnector": true}, {"id": "grafana3", "link": "https://grafana.gamer-iris.com/d/919b92a8e8041bd567af9edab12c840c", "url": "http://monitoring-grafana.monitoring.svc.cluster.local:80",
+    "noTlsVerify": false, "requiresConnector": true}, {"id": "prometheus", "link": "https://promethous.gamer-iris.com/", "url": "http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090",
+    "noTlsVerify": false, "requiresConnector": true}, {"id": "bluemap1", "link": "https://bluemap1.gamer-iris.com/", "url": "http://minecraft-server1.minecraft.svc.cluster.local:8100",
+    "noTlsVerify": false, "requiresConnector": true}, {"id": "bluemap2", "link": "https://bluemap2.gamer-iris.com/", "url": "http://minecraft-server2.minecraft.svc.cluster.local:8100",
+    "noTlsVerify": false, "requiresConnector": true}, {"id": "navidrome", "link": "https://navidrome.gamer-iris.com/", "url": "http://navidrome-service.navidrome.svc.cluster.local:8082",
+    "noTlsVerify": false, "requiresConnector": true}, {"id": "phpmyadmin", "link": "https://phpmyadmin.gamer-iris.com/", "url": "http://mariadb-phpmyadmin-phpmyadmin-service.mariadb-phpmyadmin.svc.cluster.local:80",
+    "noTlsVerify": false, "requiresConnector": true}], "routeTargets": [{"link": "https://server.gamer-iris.com", "url": "http://homepage-service.homepage.svc.cluster.local:8082",
+    "noTlsVerify": false, "requiresConnector": true}, {"link": "https://bluemap1.gamer-iris.com", "url": "http://minecraft-server1.minecraft.svc.cluster.local:8100",
+    "noTlsVerify": false, "requiresConnector": true}, {"link": "https://bluemap2.gamer-iris.com", "url": "http://minecraft-server2.minecraft.svc.cluster.local:8100",
+    "noTlsVerify": false, "requiresConnector": true}, {"link": "https://navidrome.gamer-iris.com", "url": "http://navidrome-service.navidrome.svc.cluster.local:8082",
+    "noTlsVerify": false, "requiresConnector": true}, {"link": "https://proxmox1.gamer-iris.com", "url": "https://pve-01.server.com:8006", "noTlsVerify": true, "requiresConnector":
+    true}, {"link": "https://proxmox2.gamer-iris.com", "url": "https://pve-04.server.com:8006", "noTlsVerify": true, "requiresConnector": true}, {"link": "https://proxmox3.gamer-iris.com",
+    "url": "https://pve-05.server.com:8006", "noTlsVerify": true, "requiresConnector": true}, {"link": "https://argocd.gamer-iris.com", "url": "https://argocd-server.argocd.svc.cluster.local:443",
+    "noTlsVerify": true, "requiresConnector": true}, {"link": "https://truenas.gamer-iris.com", "url": "http://truenas-401.server.com", "noTlsVerify": false, "requiresConnector":
+    true}, {"link": "https://phpmyadmin.gamer-iris.com", "url": "http://mariadb-phpmyadmin-phpmyadmin-service.mariadb-phpmyadmin.svc.cluster.local:80", "noTlsVerify":
+    false, "requiresConnector": true}, {"link": "https://grafana.gamer-iris.com", "url": "http://monitoring-grafana.monitoring.svc.cluster.local:80", "noTlsVerify":
+    false, "requiresConnector": true}, {"link": "https://promethous.gamer-iris.com", "url": "http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090",
+    "noTlsVerify": false, "requiresConnector": true}, {"link": "https://alertmanager.gamer-iris.com", "url": "http://monitoring-kube-prometheus-alertmanager.monitoring.svc.cluster.local:9093",
+    "noTlsVerify": false, "requiresConnector": true}, {"link": "https://homepage-settings.gamer-iris.com", "url": "http://homepage-information.homepage.svc.cluster.local:9002",
+    "noTlsVerify": false, "requiresConnector": true}], "settingsOrigin": "https://homepage-settings.gamer-iris.com", "connector": "http://cloudflare-status.cloudflare.svc.cluster.local:2000/ready"}'
+  nginx.conf: 'pid /tmp/nginx.pid;
+
+    error_log /dev/null crit;
+
+    events { worker_connections 256; }
+
+    http {
+
+    access_log off;
+
+    server_tokens off;
+
+    client_max_body_size 1k;
+
+    client_body_timeout 5s;
+
+    client_header_timeout 5s;
+
+    client_body_temp_path /tmp/client;
+
+    proxy_temp_path /tmp/proxy;
+
+    limit_req_zone $binary_remote_addr zone=requests:1m rate=10r/s;
+
+    server { listen 8081 default_server; server_name _; return 444; }
+
+    server {
+
+    listen 8081;
+
+    server_name 192.168.11.76;
+
+    limit_req zone=requests burst=30 nodelay;
+
+    limit_req_status 429;
+
+    if ($request_method !~ ^(GET|HEAD)$) { return 405; }
+
+    proxy_set_header Host $host;
+
+    proxy_set_header X-Forwarded-Host $host;
+
+    proxy_set_header X-Forwarded-Proto https;
+
+    proxy_set_header X-Forwarded-For "";
+
+    proxy_set_header X-Real-IP "";
+
+    proxy_set_header CF-Connecting-IP "";
+
+    proxy_set_header Remote-User "";
+
+    proxy_hide_header X-Powered-By;
+
+    add_header X-Content-Type-Options nosniff always;
+
+    add_header Referrer-Policy no-referrer always;
+
+    add_header Cache-Control no-store always;
+
+    proxy_connect_timeout 3s;
+
+    proxy_read_timeout 10s;
+
+    location = / { proxy_pass http://127.0.0.1:3000; }
+
+    location = /api/services { proxy_pass http://127.0.0.1:3000; }
+
+    location = /api/bookmarks { proxy_pass http://127.0.0.1:3000; }
+
+    location = /api/widgets { proxy_pass http://127.0.0.1:3000; }
+
+    location = /api/config/custom.js { proxy_pass http://127.0.0.1:3000; }
+
+    location = /api/config/custom.css { proxy_pass http://127.0.0.1:3000; }
+
+    location /_next/static/ { proxy_pass http://127.0.0.1:3000; }
+
+    location = /api/validate { default_type application/json; return 200 "{}"; }
+
+    location = /api/hash { default_type application/json; return 200 "{}"; }
+
+    location = /images/starlit-lake.webp { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /images/flame-warrior.webp { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /images/logo-amazon.svg { proxy_pass http://127.0.0.1:3000; }
+
+    location = /images/logo-argo-cd.svg { proxy_pass http://127.0.0.1:3000; }
+
+    location = /images/logo-bluemap.svg { proxy_pass http://127.0.0.1:3000; }
+
+    location = /images/logo-chatgpt.svg { proxy_pass http://127.0.0.1:3000; }
+
+    location = /images/logo-claude.svg { proxy_pass http://127.0.0.1:3000; }
+
+    location = /images/logo-cloudflare.svg { proxy_pass http://127.0.0.1:3000; }
+
+    location = /images/logo-distrowatch.svg { proxy_pass http://127.0.0.1:3000; }
+
+    location = /images/logo-github.svg { proxy_pass http://127.0.0.1:3000; }
+
+    location = /images/logo-google.svg { proxy_pass http://127.0.0.1:3000; }
+
+    location = /images/logo-grafana.svg { proxy_pass http://127.0.0.1:3000; }
+
+    location = /images/logo-lab.svg { proxy_pass http://127.0.0.1:3000; }
+
+    location = /images/logo-minecraft.svg { proxy_pass http://127.0.0.1:3000; }
+
+    location = /images/logo-navidrome.svg { proxy_pass http://127.0.0.1:3000; }
+
+    location = /images/logo-niconico.svg { proxy_pass http://127.0.0.1:3000; }
+
+    location = /images/logo-papermc.svg { proxy_pass http://127.0.0.1:3000; }
+
+    location = /images/logo-phpmyadmin.svg { proxy_pass http://127.0.0.1:3000; }
+
+    location = /images/logo-prometheus.svg { proxy_pass http://127.0.0.1:3000; }
+
+    location = /images/logo-proxmox.svg { proxy_pass http://127.0.0.1:3000; }
+
+    location = /images/logo-router.svg { proxy_pass http://127.0.0.1:3000; }
+
+    location = /images/logo-tailscale.svg { proxy_pass http://127.0.0.1:3000; }
+
+    location = /images/logo-truenas.svg { proxy_pass http://127.0.0.1:3000; }
+
+    location = /images/logo-twitter.svg { proxy_pass http://127.0.0.1:3000; }
+
+    location = /images/logo-wikipedia.svg { proxy_pass http://127.0.0.1:3000; }
+
+    location = /images/logo-yahoo.svg { proxy_pass http://127.0.0.1:3000; }
+
+    location = /images/logo-youtube.svg { proxy_pass http://127.0.0.1:3000; }
+
+    location = /information/weather { proxy_read_timeout 25s; proxy_pass http://homepage-information.homepage.svc.cluster.local:9000; }
+
+    location = /information/news { proxy_read_timeout 25s; proxy_pass http://homepage-information.homepage.svc.cluster.local:9000; }
+
+    location = /information/holidays { proxy_read_timeout 25s; proxy_pass http://homepage-information.homepage.svc.cluster.local:9000; }
+
+    location = /information/status { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /information/config { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /information/background { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/dot-0.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/dot-1.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/dot-2.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/dot-3.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/dot-4.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/dot-5.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/dot-6.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/dot-7.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/dot-8.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/dot-9.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/game-0.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/maru-0.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/maru-1.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/maru-2.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/maru-3.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/maru-4.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/maru-5.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/maru-6.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/maru-7.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/maru-8.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/maru-9.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/noto-0.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/noto-1.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/noto-2.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/noto-3.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/noto-4.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/noto-5.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/noto-6.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/noto-7.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/noto-8.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/noto-9.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/story-0.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/story-1.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/story-2.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/story-3.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/story-4.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/story-5.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/story-6.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/story-7.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/story-8.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/story-9.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/fonts.json { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location / { return 404; }
+
+    }
+
+    server { listen 8082 default_server; server_name _; return 444; }
+
+    server {
+
+    listen 8082;
+
+    server_name server.gamer-iris.com;
+
+    set_real_ip_from 10.244.0.0/16;
+
+    real_ip_header CF-Connecting-IP;
+
+    limit_req zone=requests burst=30 nodelay;
+
+    limit_req_status 429;
+
+    if ($request_method !~ ^(GET|HEAD)$) { return 405; }
+
+    proxy_set_header Host $host;
+
+    proxy_set_header X-Forwarded-Host $host;
+
+    proxy_set_header X-Forwarded-Proto https;
+
+    proxy_set_header X-Forwarded-For "";
+
+    proxy_set_header X-Real-IP "";
+
+    proxy_set_header CF-Connecting-IP "";
+
+    proxy_set_header Remote-User "";
+
+    proxy_hide_header X-Powered-By;
+
+    add_header X-Content-Type-Options nosniff always;
+
+    add_header Referrer-Policy no-referrer always;
+
+    add_header Cache-Control no-store always;
+
+    proxy_connect_timeout 3s;
+
+    proxy_read_timeout 10s;
+
+    location = / { proxy_pass http://127.0.0.1:3000; }
+
+    location = /api/services { proxy_pass http://127.0.0.1:3000; }
+
+    location = /api/bookmarks { proxy_pass http://127.0.0.1:3000; }
+
+    location = /api/widgets { proxy_pass http://127.0.0.1:3000; }
+
+    location = /api/config/custom.js { proxy_pass http://127.0.0.1:3000; }
+
+    location = /api/config/custom.css { proxy_pass http://127.0.0.1:3000; }
+
+    location /_next/static/ { proxy_pass http://127.0.0.1:3000; }
+
+    location = /api/validate { default_type application/json; return 200 "{}"; }
+
+    location = /api/hash { default_type application/json; return 200 "{}"; }
+
+    location = /images/starlit-lake.webp { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /images/flame-warrior.webp { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /images/logo-amazon.svg { proxy_pass http://127.0.0.1:3000; }
+
+    location = /images/logo-argo-cd.svg { proxy_pass http://127.0.0.1:3000; }
+
+    location = /images/logo-bluemap.svg { proxy_pass http://127.0.0.1:3000; }
+
+    location = /images/logo-chatgpt.svg { proxy_pass http://127.0.0.1:3000; }
+
+    location = /images/logo-claude.svg { proxy_pass http://127.0.0.1:3000; }
+
+    location = /images/logo-cloudflare.svg { proxy_pass http://127.0.0.1:3000; }
+
+    location = /images/logo-distrowatch.svg { proxy_pass http://127.0.0.1:3000; }
+
+    location = /images/logo-github.svg { proxy_pass http://127.0.0.1:3000; }
+
+    location = /images/logo-google.svg { proxy_pass http://127.0.0.1:3000; }
+
+    location = /images/logo-grafana.svg { proxy_pass http://127.0.0.1:3000; }
+
+    location = /images/logo-lab.svg { proxy_pass http://127.0.0.1:3000; }
+
+    location = /images/logo-minecraft.svg { proxy_pass http://127.0.0.1:3000; }
+
+    location = /images/logo-navidrome.svg { proxy_pass http://127.0.0.1:3000; }
+
+    location = /images/logo-niconico.svg { proxy_pass http://127.0.0.1:3000; }
+
+    location = /images/logo-papermc.svg { proxy_pass http://127.0.0.1:3000; }
+
+    location = /images/logo-phpmyadmin.svg { proxy_pass http://127.0.0.1:3000; }
+
+    location = /images/logo-prometheus.svg { proxy_pass http://127.0.0.1:3000; }
+
+    location = /images/logo-proxmox.svg { proxy_pass http://127.0.0.1:3000; }
+
+    location = /images/logo-router.svg { proxy_pass http://127.0.0.1:3000; }
+
+    location = /images/logo-tailscale.svg { proxy_pass http://127.0.0.1:3000; }
+
+    location = /images/logo-truenas.svg { proxy_pass http://127.0.0.1:3000; }
+
+    location = /images/logo-twitter.svg { proxy_pass http://127.0.0.1:3000; }
+
+    location = /images/logo-wikipedia.svg { proxy_pass http://127.0.0.1:3000; }
+
+    location = /images/logo-yahoo.svg { proxy_pass http://127.0.0.1:3000; }
+
+    location = /images/logo-youtube.svg { proxy_pass http://127.0.0.1:3000; }
+
+    location = /information/weather { proxy_read_timeout 25s; proxy_pass http://homepage-information.homepage.svc.cluster.local:9000; }
+
+    location = /information/news { proxy_read_timeout 25s; proxy_pass http://homepage-information.homepage.svc.cluster.local:9000; }
+
+    location = /information/holidays { proxy_read_timeout 25s; proxy_pass http://homepage-information.homepage.svc.cluster.local:9000; }
+
+    location = /information/status { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /information/config { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /information/background { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/dot-0.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/dot-1.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/dot-2.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/dot-3.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/dot-4.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/dot-5.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/dot-6.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/dot-7.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/dot-8.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/dot-9.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/game-0.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/maru-0.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/maru-1.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/maru-2.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/maru-3.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/maru-4.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/maru-5.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/maru-6.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/maru-7.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/maru-8.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/maru-9.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/noto-0.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/noto-1.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/noto-2.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/noto-3.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/noto-4.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/noto-5.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/noto-6.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/noto-7.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/noto-8.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/noto-9.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/story-0.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/story-1.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/story-2.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/story-3.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/story-4.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/story-5.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/story-6.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/story-7.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/story-8.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/story-9.woff2 { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location = /fonts/fonts.json { proxy_pass http://homepage-information.homepage.svc.cluster.local:9001; }
+
+    location / { return 404; }
+
+    }
+
+    }
+
+    '
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: homepage-environment
+  namespace: homepage
+data:
+  HOMEPAGE_AUTH_ENABLED: 'false'
+  HOMEPAGE_ALLOWED_HOSTS: server.gamer-iris.com,192.168.11.76
+  PORT: '3000'
+  HOSTNAME: 0.0.0.0
+  LOG_TARGETS: file
+  NODE_ENV: production

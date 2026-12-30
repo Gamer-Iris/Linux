@@ -1,0 +1,78 @@
+######################################################################################################################################################
+# ファイル   : github_integration.yml
+#
+# ----------------------------------------------------------------------------------------------------------------------------------------------------
+# 【修正履歴】
+# V-001      : 2027/01/09                 Gamer-Iris   新規作成
+#
+######################################################################################################################################################
+# GitHubの保護設定
+- name: GitHub REST API version を解決
+  ansible.builtin.include_tasks: github_api_version.yml
+
+- name: GitHub 連携設定に必要な値を確認
+  ansible.builtin.assert:
+    that:
+      - github.token | default('') | length > 0
+      - github.owner | default('') | length > 0
+      - github.repo | default('') | length > 0
+    fail_msg: >
+      github.enabled=true の場合は settings_secret.yml に
+      github.token / github.owner / github.repo を設定してください。
+  no_log: true
+
+- name: GitHub 連携用 fact を設定
+  ansible.builtin.set_fact:
+    _github_repo_api: "https://api.github.com/repos/{{ github.owner }}/{{ github.repo }}"
+    _github_headers:
+      Accept: application/vnd.github+json
+      Authorization: "Bearer {{ github.token }}"
+      X-GitHub-Api-Version: "{{ _resolved_github_api_version }}"
+  no_log: true
+
+- name: GitHub 連携設定概要を表示
+  ansible.builtin.debug:
+    msg:
+      - "GitHub repository: {{ github.owner }}/{{ github.repo }}"
+      - "workflow_permission_enabled={{ github.workflow_permission_enabled | default(false) | bool }}"
+      - "dispatch_build_release={{ github.dispatch_build_release | default(false) | bool }}"
+
+- name: Linuxリポジトリの公開範囲を取得
+  ansible.builtin.uri:
+    url: "{{ _github_repo_api }}"
+    method: GET
+    headers: "{{ _github_headers }}"
+    follow_redirects: none
+    status_code: [200, 404]
+  register: _github_repository
+  no_log: true
+
+- name: 公開を確認できない場合は連携設定の前に停止
+  ansible.builtin.fail:
+    msg: Linuxリポジトリが非公開か、取得先が見つかりません。公開範囲と所有者を確認してください。
+  when: _github_repository.json.private | default(true) is not false
+
+- name: GitHub Actions workflow permission を read に設定
+  ansible.builtin.uri:
+    url: "{{ _github_repo_api }}/actions/permissions/workflow"
+    method: PUT
+    headers: "{{ _github_headers }}"
+    body_format: json
+    body:
+      default_workflow_permissions: read
+      can_approve_pull_request_reviews: false
+    status_code: 204
+  no_log: true
+  when: github.workflow_permission_enabled | default(false) | bool
+
+- name: productionをmainだけに制限して確認
+  ansible.builtin.command:
+    argv:
+      - "{{ ansible_playbook_python }}"
+      - "{{ playbook_dir }}/bootstrap/github_environment.py"
+      - --ensure
+    stdin: "{{ {'github': github, 'controller_user': hostvars[inventory_hostname].ansible_user, 'controller_home': hostvars[inventory_hostname].setup_user_home} | to_json }}"
+  delegate_to: localhost
+  become: false
+  no_log: true
+  changed_when: false

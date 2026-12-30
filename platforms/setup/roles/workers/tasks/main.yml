@@ -1,0 +1,126 @@
+######################################################################################################################################################
+# ファイル   : main.yml
+#
+# ----------------------------------------------------------------------------------------------------------------------------------------------------
+# 【修正履歴】
+# V-001      : 2027/01/09                 Gamer-Iris   新規作成
+#
+######################################################################################################################################################
+# Worker ノード参加処理
+- name: CP[0] の kubeconfig パスを解決
+  ansible.builtin.set_fact:
+    _cp0_kubeconfig: >-
+      {{
+        (hostvars[groups['control_plane'][0]]['setup_user_home']
+          if hostvars[groups['control_plane'][0]]['setup_user_home'] is defined
+          else '/home/' + hostvars[groups['control_plane'][0]]['ansible_user'])
+      }}/.kube/config
+- name: kubeadm join 済みか確認
+  ansible.builtin.stat:
+    path: /etc/kubernetes/kubelet.conf
+  register: _worker_joined
+- name: 初回構築前に3台の名前解決が完了したことを確認
+  ansible.builtin.assert:
+    that:
+      - hostvars[item]._api_hosts.rc | default(1) == 0
+    fail_msg: "3台のVMでAPIの共通名を設定してください。対象を限定せずに実行してください。"
+  loop: "{{ groups['k8s'] }}"
+  when:
+    - not ansible_check_mode
+    - not _worker_joined.stat.exists
+- name: kubeadm join コマンドを CP[0] で生成（未 join のみ）
+  ansible.builtin.command: kubeadm token create --print-join-command
+  environment:
+    KUBECONFIG: "{{ _cp0_kubeconfig }}"
+  delegate_to: "{{ groups['control_plane'][0] }}"
+  register: _join_command
+  failed_when: _join_command.rc != 0 or not _join_command.stdout.startswith('kubeadm join k8s-api.internal:6443 ')
+  changed_when: false
+  no_log: true
+  when:
+    - not ansible_check_mode
+    - not _worker_joined.stat.exists
+- name: kubeadm join を実行（token 非表示）
+  when:
+    - not ansible_check_mode
+    - not _worker_joined.stat.exists
+  block:
+    - name: kubeadm join を実行
+      ansible.builtin.command: "{{ _join_command.stdout }}"
+      register: _kubeadm_join_result
+      no_log: true
+  rescue:
+    - name: kubeadm join 失敗時の安全な診断情報を取得
+      ansible.builtin.shell: |
+        set +e
+        echo "--- command availability ---"
+        for cmd in kubeadm kubelet kubectl containerd crictl; do
+          if command -v "${cmd}" >/dev/null 2>&1; then
+            echo "${cmd}=present"
+          else
+            echo "${cmd}=missing"
+          fi
+        done
+        echo "--- services ---"
+        systemctl is-active containerd 2>/dev/null || true
+        systemctl is-enabled containerd 2>/dev/null || true
+        systemctl is-active kubelet 2>/dev/null || true
+        systemctl is-enabled kubelet 2>/dev/null || true
+        echo "--- kubelet.conf ---"
+        test -f /etc/kubernetes/kubelet.conf && echo "kubelet_conf=present" || echo "kubelet_conf=absent"
+        echo "--- swap ---"
+        swapon --show 2>/dev/null || true
+        echo "--- sysctl ---"
+        sysctl net.ipv4.ip_forward 2>/dev/null || true
+        sysctl net.bridge.bridge-nf-call-iptables 2>/dev/null || true
+        echo "--- kubelet recent logs ---"
+        journalctl -u kubelet --no-pager -n 40 2>/dev/null \
+          | sed -E 's/--token[= ]+[^ ]+/--token <REDACTED_TOKEN>/g; s/sha256:[0-9a-fA-F]{64}/sha256:<REDACTED>/g' || true
+      register: _kubeadm_join_safe_diagnostics
+      changed_when: false
+    - name: kubeadm join 失敗時の安全な診断情報
+      ansible.builtin.debug:
+        msg: "{{ _kubeadm_join_safe_diagnostics.stdout_lines }}"
+    - name: kubeadm join 失敗で停止
+      ansible.builtin.fail:
+        msg: >
+          kubeadm join に失敗しました。join command / token は表示していません。
+          上の安全な診断情報を確認し、kubeadm / kubelet / containerd、swap、sysctl、
+          kubelet logs、control-plane 6443 到達性を切り分けてください。
+- name: kubelet が起動していることを確認（新規 join 後のみ）
+  ansible.builtin.service:
+    name: kubelet
+    state: started
+  when:
+    - not ansible_check_mode
+    - not _worker_joined.stat.exists
+- name: worker ノードが Ready になるまで CP[0] から確認
+  ansible.builtin.shell: |
+    kubectl wait node/{{ ansible_facts['nodename'] }} \
+      --for=condition=Ready \
+      --timeout={{ node_ready_timeout }}s
+  environment:
+    KUBECONFIG: "{{ _cp0_kubeconfig }}"
+  delegate_to: "{{ groups['control_plane'][0] }}"
+  become: false
+  changed_when: false
+  register: _node_ready
+  retries: 3
+  delay: 20
+  until: _node_ready.rc == 0
+  when: not ansible_check_mode
+- name: workerに管理用kubeconfigが残っていないことを確認
+  ansible.builtin.stat:
+    path: "{{ setup_user_home }}/.kube/config"
+  register: _worker_admin_copy
+- name: 以前の管理用kubeconfigがあれば停止
+  ansible.builtin.assert:
+    that:
+      - not _worker_admin_copy.stat.exists
+    fail_msg: "workerに管理用kubeconfigがあります。新規構築の対象を確認してください。自動削除はしません。"
+- name: Kubernetes APIの共通名と証明書を照合
+  ansible.builtin.command:
+    argv: [python3, "-", worker, "{{ nodes.control_plane[0].ip }}"]
+    stdin: "{{ lookup('ansible.builtin.file', playbook_dir + '/bootstrap/api_endpoint.py') }}"
+  changed_when: false
+  when: not ansible_check_mode

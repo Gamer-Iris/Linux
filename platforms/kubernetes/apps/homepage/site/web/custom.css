@@ -1,0 +1,153 @@
+/*
+######################################################################################################################################################
+# ファイル   : custom.css
+#
+# ----------------------------------------------------------------------------------------------------------------------------------------------------
+# 【修正履歴】
+# V-001      : 2027/01/09                 Gamer-Iris   新規作成
+#
+######################################################################################################################################################
+*/
+/* ホーム画面の配置と表示幅に応じた見た目を指定する。 */
+* {box-sizing:border-box}
+body {margin:0;color:#fff;font-family:Arial,"Yu Gothic",sans-serif;text-shadow:-1px 0 #080f1c,1px 0 #080f1c,0 -1px #080f1c,0 1px #080f1c}
+#background {position:fixed!important;inset:0!important;z-index:-1!important;background-size:cover!important;filter:none!important;opacity:1!important}
+#page_container {padding:0!important;margin:0!important;max-width:none!important}
+#information-widgets,#bookmarks,#widgets-wrap {display:none!important}
+.homepage-brandbar {height:80px;display:grid;grid-template-columns:382px minmax(200px,828px);gap:20px;padding:12px 16px;align-items:center}
+.homepage-brand {display:flex;gap:12px;align-items:center;min-width:0}
+.homepage-brand img {width:58px;height:58px}
+.homepage-brand h1 {font-size:28px;line-height:1.1;margin:0;color:#b385ff;font-weight:700;letter-spacing:.3px}
+.homepage-brand p {font-size:14px;margin:6px 0 0}
+.homepage-search {display:flex;align-items:center;border:1px solid #9b7bd355;border-radius:6px;height:48px;padding:0 15px;background:#171c4226;gap:18px}
+.homepage-search img {width:24px;height:24px}
+.homepage-search input {background:none;border:0;outline:0;color:white;font:inherit;flex:1;min-width:0;text-shadow:inherit}
+.homepage-search input::placeholder {color:#d7d2e7}
+.homepage-search:focus-within {outline:2px solid #c4a5ff}
+.homepage-search button {border:0;background:none;color:white;font-size:23px;padding:0 5px}
+.homepage-layout {display:grid;grid-template-columns:382px minmax(0,1fr);gap:10px;margin:2px 16px 0;height:calc(100vh - 132px);min-height:800px}
+.homepage-layout #layout-groups,.homepage-layout #services {margin:0!important;padding:0!important;min-width:0;display:grid!important;grid-template-columns:1fr!important;grid-template-rows:1.1fr 1fr 1fr 1fr .9fr 1fr;gap:6px!important}
+.homepage-layout .service-group {position:relative;background:#24285124!important;border:1px solid #b3bcdf28!important;border-radius:6px;padding:10px 12px!important;margin:0!important;min-width:0;min-height:0;display:flex;flex-direction:column}
+.homepage-layout .service-group::before {content:"";position:absolute;left:8px;top:10px;bottom:10px;width:2px;background:var(--group-color);border-radius:3px}
+.homepage-layout .service-group h2,.homepage-layout .service-group h3 {color:var(--group-color)!important;font-size:16px!important;font-weight:500;margin:0 0 8px 12px!important;line-height:25px;display:flex;gap:10px;align-items:center}
+.group-symbol {font-size:24px;line-height:25px}
+.homepage-layout .service-group > div,.homepage-layout .service-group > ul {padding:0!important;margin:0!important;min-height:0}
+.homepage-layout .service-group ul {display:grid!important;grid-template-columns:repeat(8,minmax(0,1fr))!important;gap:14px!important;list-style:none!important;margin:0 2px 0 12px!important;flex:1;align-items:stretch}
+.homepage-layout .service {background:#9b9ed00b!important;border:1px solid #a5b1db14!important;border-radius:5px!important;min-width:0;padding:0!important;margin:0!important;color:#fff!important;box-shadow:none!important;display:flex;position:relative;align-items:stretch}
+.homepage-layout .service > div {width:100%;height:100%}
+.homepage-layout .service a,.homepage-layout .service .homepage-disabled {display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:8px 2px!important;width:100%;height:100%;text-decoration:none!important;color:white!important;background:none!important;min-width:0}
+.homepage-layout .service:hover {background:#aeb9e51a!important}
+.homepage-layout .service a:focus-visible {outline:2px solid #d0b2ff;border-radius:4px}
+.homepage-layout .service img {width:50px!important;height:50px!important;object-fit:contain;background:none!important;padding:0!important;border-radius:0!important;filter:drop-shadow(0 2px 3px #15193666)}
+.homepage-layout .service .service-icon {width:50px!important;height:50px!important;flex:none!important;margin:0!important;padding:0!important}
+.homepage-layout .service .service-name {font-size:14px!important;font-weight:400!important;line-height:19px!important;text-align:center;margin:0!important;white-space:nowrap;max-width:100%}
+.homepage-layout .service .service-description,.homepage-layout .service .service-tags {display:none!important}
+.homepage-disabled {opacity:.55;cursor:default}
+.information {display:grid;grid-template-rows:246px 328px minmax(0,1fr);gap:8px;font-size:14px;min-height:0;min-width:0;max-width:100%}
+.information section {background:#24285126;border:1px solid #c1c9e333;border-radius:5px;padding:10px 16px;min-height:0;min-width:0}
+.information h2 {font-size:15px;font-weight:500;margin:0 0 10px;line-height:23px;display:flex;align-items:center;gap:9px}
+.information h2 .symbol {font-size:22px;color:#bf86ff}
+.clock-calendar {display:grid;grid-template-columns:156px minmax(0,1fr);gap:8px}
+.clock-calendar section {padding:10px 14px}
+.information .clock {width:116px;height:116px;border:3px solid #8a94b333;border-radius:50%;position:relative;margin:12px auto 4px;background:#03092765}
+.clock-mark {position:absolute;inset:4px;text-align:center;font-size:8px;transform:rotate(var(--angle))}
+.clock-mark::before {content:"";position:absolute;left:50%;top:0;width:1px;height:5px;background:#e1e5ff}
+.clock-label {position:absolute;font-size:10px;font-weight:bold}
+.information .clock i {position:absolute;left:54px;bottom:54px;transform-origin:bottom;display:block;width:3px;background:white;border-radius:2px}
+.information .hour-hand {height:28px}
+.information .minute-hand {height:44px}
+.information .clock .second-hand {height:49px;width:1px;background:#b484ff}
+.information .digital {text-align:center;font-size:27px;margin:10px -6px;line-height:1.3;font-variant-numeric:tabular-nums}
+.information nav {display:flex;justify-content:space-between;align-items:center;gap:3px;height:28px}
+.information button {border:0;padding:0 3px;background:none;color:#c18dff;font-size:25px;cursor:pointer}
+.information button:focus-visible,.information a:focus-visible {outline:2px solid #e2bcff}
+.information .days {display:grid;grid-template-columns:repeat(7,1fr);text-align:center;margin:5px -3px;font-size:13px;line-height:20px}
+.information .days span {height:20px}
+.information .sunday,.information .high {color:#ffacb3}
+.information .saturday,.information .low {color:#89d7ff}
+.information .today {background:#8e4ae4;border-radius:50%;color:white}
+.information .current {display:block;font-size:14px;color:white;margin:8px auto 0;line-height:20px}
+.information .holiday-status {display:block;font-size:10px;color:#ddd3ef;text-align:center}
+.weather-current {display:flex;align-items:center;justify-content:center;gap:50px;height:59px}
+.weather-current .weather-icon {font-size:45px;line-height:1}
+.weather-current .temperature {font-size:27px;line-height:29px;margin:0;text-align:center}
+.weather-current .condition {font-size:14px;text-align:center;margin:3px 0}
+.weather-details {font-size:12px;white-space:nowrap;text-align:center;margin:8px -5px 12px}
+.information .week-title {font-size:14px;margin:0 0 4px;border-top:1px solid #bbc4ee22;padding-top:6px}
+.forecast > div {display:grid;grid-template-columns:92px 32px 1fr 47px;gap:4px;align-items:center;height:22px;font-size:13px}
+.forecast .temperatures {text-align:center}
+.forecast .rain {text-align:right;white-space:nowrap;font-size:12px}
+.information .weather-status {font-size:10px;display:block;text-align:right;line-height:13px}
+.information .news-panel {display:flex;flex-direction:column;padding-top:9px;padding-bottom:9px}
+.news-panel h2 {color:#d4a7ff;margin-bottom:2px}
+.news-items {flex:1;min-height:0;display:flex;flex-direction:column}
+.news-item {display:flex;gap:8px;border-bottom:1px solid #b6bee722;padding:4px 0;align-items:center;min-height:0;flex:1}
+.news-item a {flex:1;font-size:11px;line-height:1.5;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.information a {color:inherit;text-decoration:none}
+.information a:hover {text-decoration:underline}
+.news-item img,.news-placeholder {width:34px;height:34px;object-fit:cover;flex-shrink:0;border-radius:3px}
+.news-item time {font-size:11px;white-space:nowrap}
+.news-placeholder {background:#57538d77;display:grid;place-items:center;color:#e3cdff}
+.news-more {text-align:center;color:#d8acff!important;font-size:14px;line-height:22px;padding-top:5px}
+#footer {position:static!important;background:none!important;padding:12px 16px!important;text-align:center!important;font-size:14px!important;color:#ddd5ef!important;height:50px!important;margin:0!important;display:block!important}
+#footer small {font-size:10px;display:block;color:#d0cce0}
+@media(max-width:1100px) and (min-width:701px){.homepage-layout{grid-template-columns:340px minmax(0,1fr)}.homepage-layout .service-group ul{gap:5px!important}.homepage-layout .service img{width:36px!important;height:36px!important}.homepage-layout .service .service-name{font-size:10px!important}.homepage-brandbar{grid-template-columns:340px 1fr}}
+@media(max-width:700px){.homepage-brandbar{height:auto;display:flex;flex-direction:column;align-items:stretch;padding:12px;gap:12px}.homepage-brand h1{font-size:26px}.homepage-search{height:46px}.homepage-layout{display:flex;flex-direction:column;height:auto;min-height:0;margin:2px 12px 0;gap:10px}.information{grid-template-rows:246px 328px 298px}.clock-calendar{grid-template-columns:42% 1fr}.homepage-layout #layout-groups,.homepage-layout #services{display:flex!important;flex-direction:column!important;gap:8px!important}.homepage-layout .service-group{padding:10px 8px!important}.homepage-layout .service-group ul{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:6px!important}.homepage-layout .service a,.homepage-layout .service .homepage-disabled{min-height:88px;gap:7px}.homepage-layout .service img{width:42px!important;height:42px!important}.homepage-layout .service .service-name{font-size:11px!important;white-space:normal}#footer{height:auto!important;padding:16px 8px!important;font-size:12px!important}}
+
+body {background-color:#080f1c}
+.homepage-layout .service-icon {position:relative}
+.homepage-layout #tailscale img,.homepage-layout #x img,.homepage-layout #github img {filter:invert(1) drop-shadow(0 1px 2px #0008)}
+.weather-current {height:52px}
+.forecast > div {height:20px}
+.link-state {position:absolute;right:-3px;bottom:-3px;width:13px;height:13px;border:2px solid #e1e5f2;border-radius:50%;box-shadow:0 0 0 1px #10182a;background:#9ca3af}
+.link-state[data-state=up] {background:#22c55e}
+.link-state[data-state=down] {background:#ef4444}
+@media(max-width:700px){.information section,.homepage-layout .service-group {background:#0d143c80!important}}
+
+.homepage-brandbar {grid-template-columns:382px minmax(0,1fr) 42px}
+.homepage-settings-link {font-size:28px;color:#fff;text-align:center;text-decoration:none}
+.outline-icon {width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.news-item a {display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;min-width:0}
+.adjacent-month {color:#b6bad0}
+.weather-graphic {width:24px;height:24px;display:inline-block;vertical-align:middle}
+.weather-current .weather-graphic {width:48px;height:48px}
+.rain .weather-graphic {width:12px;height:15px;margin-right:2px}
+.information {font-weight:400}
+.homepage-layout #proxmox1 img,.homepage-layout #proxmox2 img,.homepage-layout #proxmox3 img,.homepage-layout #amazon img,.homepage-layout #yahoo img,.homepage-layout #phpmyadmin img {filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff)}
+.homepage-layout #phpmyadmin img {width:58px!important;height:58px!important}
+.homepage-layout #layout-groups,.homepage-layout #services {grid-template-rows:repeat(6,minmax(0,1fr))!important;min-height:0;height:100%}
+.information .days > span:first-child {color:#ffacb3}
+.information .days > span:nth-child(7) {color:#89d7ff}
+@media(max-width:700px){.homepage-settings-link{align-self:flex-end}.homepage-layout #phpmyadmin img{width:48px!important;height:48px!important}}
+
+.homepage-layout {column-gap:10px;grid-template-columns:382px minmax(0,1fr)}
+.information {width:100%;overflow:hidden}
+.information .forecast-row {display:grid;grid-template-columns:90px 24px 55px 8px 55px 18px 34px;gap:2px;font-variant-numeric:tabular-nums;font-size:12px}
+.forecast-row .high,.forecast-row .low,.forecast-row .probability {text-align:right;white-space:nowrap}
+.forecast-row .divider {text-align:center}
+.forecast-row .weather-graphic {width:18px;height:18px}
+.information .forecast-head {display:grid;grid-template-columns:90px 24px 122px 54px;gap:2px;font-size:10px;height:16px;text-align:center}
+.weather-details {display:flex;justify-content:space-between;align-items:center;gap:8px;margin:5px 0 8px}
+.weather-details > span {display:flex;align-items:center;gap:4px;font-variant-numeric:tabular-nums}
+.weather-details .weather-graphic {width:18px;height:20px}
+.news-headline {min-width:0;flex:1}
+.news-source {display:block;font-size:9px;color:#d6dce8}
+.news-item time {font-size:10px}
+.news-placeholder svg {width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.news-game {color:#dab1ff;background:#56358380}.news-it {color:#8ee6f4;background:#175c7380}
+.news-more {display:inline-block;font-size:11px;line-height:16px;padding-top:0}
+@media(max-width:700px){.information .forecast-row{grid-template-columns:85px 22px 52px 7px 52px 17px 33px;gap:2px}.information .forecast-head{grid-template-columns:85px 22px 115px 52px;gap:2px}}
+
+:root {--homepage-flame-panel-alpha:.76;--homepage-upload-panel-alpha:.86}
+html[data-homepage-background="flame-warrior"] {--homepage-panel-alpha:var(--homepage-flame-panel-alpha)}
+html[data-homepage-background="uploaded"] {--homepage-panel-alpha:var(--homepage-upload-panel-alpha)}
+html[data-homepage-background="flame-warrior"] .information section,html[data-homepage-background="flame-warrior"] .service-group,html[data-homepage-background="uploaded"] .information section,html[data-homepage-background="uploaded"] .service-group {background:rgb(13 20 44 / var(--homepage-panel-alpha))!important}
+.information .forecast-row,.information .forecast-head {grid-template-columns:minmax(78px,1.4fr) 20px minmax(49px,1fr) 10px minmax(49px,1fr) 24px 34px;column-gap:3px}
+.information .forecast-head > :nth-child(3) {grid-column:3/6}
+.information .forecast-head > :nth-child(4) {grid-column:6/8}
+.forecast-row .weather-graphic {justify-self:center}
+.weather-details {gap:4px;font-size:11px}
+.weather-status {display:block;line-height:12px;margin-top:2px;padding-bottom:4px}
+
+.information .forecast-row {height:18px}
+.information .forecast-row .low {justify-self:start;text-align:right;min-width:49px}

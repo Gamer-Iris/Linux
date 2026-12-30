@@ -1,0 +1,266 @@
+######################################################################################################################################################
+# ファイル   : public-egress.yml
+#
+# ----------------------------------------------------------------------------------------------------------------------------------------------------
+# 【修正履歴】
+# V-001      : 2027/01/09                 Gamer-Iris   新規作成
+#
+######################################################################################################################################################
+# Tunnelから外向きに接続できる宛先を限定する。
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: cloudflared-public-only
+  namespace: cloudflare
+  annotations:
+    argocd.argoproj.io/sync-wave: '-20'
+spec:
+  podSelector:
+    matchLabels:
+      app: cloudflare
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: homepage
+          podSelector:
+            matchLabels:
+              app: homepage-information
+      ports:
+        - protocol: TCP
+          port: 2000
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: TCP
+          port: 53
+        - protocol: UDP
+          port: 53
+    - to:
+        - ipBlock:
+            cidr: 198.41.192.167/32
+        - ipBlock:
+            cidr: 198.41.192.67/32
+        - ipBlock:
+            cidr: 198.41.192.57/32
+        - ipBlock:
+            cidr: 198.41.192.107/32
+        - ipBlock:
+            cidr: 198.41.192.27/32
+        - ipBlock:
+            cidr: 198.41.192.7/32
+        - ipBlock:
+            cidr: 198.41.192.227/32
+        - ipBlock:
+            cidr: 198.41.192.47/32
+        - ipBlock:
+            cidr: 198.41.192.37/32
+        - ipBlock:
+            cidr: 198.41.192.77/32
+        - ipBlock:
+            cidr: 198.41.200.13/32
+        - ipBlock:
+            cidr: 198.41.200.193/32
+        - ipBlock:
+            cidr: 198.41.200.33/32
+        - ipBlock:
+            cidr: 198.41.200.233/32
+        - ipBlock:
+            cidr: 198.41.200.53/32
+        - ipBlock:
+            cidr: 198.41.200.63/32
+        - ipBlock:
+            cidr: 198.41.200.113/32
+        - ipBlock:
+            cidr: 198.41.200.73/32
+        - ipBlock:
+            cidr: 198.41.200.43/32
+        - ipBlock:
+            cidr: 198.41.200.23/32
+      ports:
+        - protocol: TCP
+          port: 7844
+        - protocol: UDP
+          port: 7844
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: homepage
+          podSelector:
+            matchLabels:
+              app: homepage
+      ports:
+        - protocol: TCP
+          port: 8082
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: minecraft
+          podSelector:
+            matchLabels:
+              app: minecraft-server1
+      ports:
+        - protocol: TCP
+          port: 8100
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: minecraft
+          podSelector:
+            matchLabels:
+              app: minecraft-server2
+      ports:
+        - protocol: TCP
+          port: 8100
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: navidrome
+          podSelector:
+            matchLabels:
+              app: navidrome
+      ports:
+        - protocol: TCP
+          port: 8082
+    - to:
+        - ipBlock:
+            cidr: 192.168.11.11/32
+      ports:
+        - protocol: TCP
+          port: 8006
+    - to:
+        - ipBlock:
+            cidr: 192.168.11.41/32
+      ports:
+        - protocol: TCP
+          port: 8006
+    - to:
+        - ipBlock:
+            cidr: 192.168.11.51/32
+      ports:
+        - protocol: TCP
+          port: 8006
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: argocd
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: argocd-server
+      ports:
+        - protocol: TCP
+          port: 8080
+    - to:
+        - ipBlock:
+            cidr: 192.168.11.42/32
+      ports:
+        - protocol: TCP
+          port: 80
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: mariadb-phpmyadmin
+          podSelector:
+            matchLabels:
+              app: phpmyadmin
+      ports:
+        - protocol: TCP
+          port: 80
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: grafana
+              app.kubernetes.io/instance: monitoring
+      ports:
+        - protocol: TCP
+          port: 3000
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+      ports:
+        - protocol: TCP
+          port: 9090
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: alertmanager
+      ports:
+        - protocol: TCP
+          port: 9093
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: homepage
+          podSelector:
+            matchLabels:
+              app: homepage-information
+      ports:
+        - protocol: TCP
+          port: 9002
+    - to:
+        - ipBlock:
+            cidr: 103.21.244.0/22
+        - ipBlock:
+            cidr: 103.22.200.0/22
+        - ipBlock:
+            cidr: 103.31.4.0/22
+        - ipBlock:
+            cidr: 104.16.0.0/13
+        - ipBlock:
+            cidr: 104.24.0.0/14
+        - ipBlock:
+            cidr: 108.162.192.0/18
+        - ipBlock:
+            cidr: 131.0.72.0/22
+        - ipBlock:
+            cidr: 141.101.64.0/18
+        - ipBlock:
+            cidr: 162.158.0.0/15
+        - ipBlock:
+            cidr: 172.64.0.0/13
+        - ipBlock:
+            cidr: 173.245.48.0/20
+        - ipBlock:
+            cidr: 188.114.96.0/20
+        - ipBlock:
+            cidr: 190.93.240.0/20
+        - ipBlock:
+            cidr: 197.234.240.0/22
+        - ipBlock:
+            cidr: 198.41.128.0/17
+        - ipBlock:
+            cidr: 2400:cb00::/32
+        - ipBlock:
+            cidr: 2606:4700::/32
+        - ipBlock:
+            cidr: 2803:f800::/32
+        - ipBlock:
+            cidr: 2405:b500::/32
+        - ipBlock:
+            cidr: 2405:8100::/32
+        - ipBlock:
+            cidr: 2a06:98c0::/29
+        - ipBlock:
+            cidr: 2c0f:f248::/32
+      ports:
+        - protocol: TCP
+          port: 443

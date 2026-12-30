@@ -1,0 +1,19 @@
+######################################################################################################################################################
+# ファイル   : minecraft-jar-lock.yml
+#
+# ----------------------------------------------------------------------------------------------------------------------------------------------------
+# 【修正履歴】
+# V-001      : 2027/01/09                 Gamer-Iris   新規作成
+#
+######################################################################################################################################################
+# 起動前に検証する本体jarの配布元とSHA256。
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: minecraft-jar-lock
+  namespace: minecraft
+data:
+  paper-url: https://fill-data.papermc.io/v1/objects/4f241ca112ac83c862ef6ccb06fa9b6f89a2e65a3ca20d0d3e0ab90815683a80/paper-26.3-278.jar
+  paper-sha256: 4f241ca112ac83c862ef6ccb06fa9b6f89a2e65a3ca20d0d3e0ab90815683a80
+  bungeecord-url: https://github.com/SpigotMC/BungeeCord/releases/download/build/b2121/BungeeCord.jar
+  bungeecord-sha256: b522e7375c5d05935aefc1911804ec8f97e3470694e32c0bab8508f007127719

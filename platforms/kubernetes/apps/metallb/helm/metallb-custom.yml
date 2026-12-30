@@ -1,0 +1,97 @@
+######################################################################################################################################################
+# ファイル   : metallb-custom.yml
+#
+# ----------------------------------------------------------------------------------------------------------------------------------------------------
+# 【修正履歴】
+# V-001      : 2027/01/09                 Gamer-Iris   新規作成
+#
+######################################################################################################################################################
+# 固定したチャートの例を基に、小さなサイドカーには10mと32Miを確保する。
+controller:
+  resources:
+    requests:
+      cpu: 100m
+      memory: 100Mi
+speaker:
+  resources:
+    requests:
+      cpu: 100m
+      memory: 100Mi
+  frr:
+    resources:
+      requests:
+        cpu: 100m
+        memory: 100Mi
+  reloader:
+    resources:
+      requests:
+        cpu: 100m
+        memory: 100Mi
+  frrMetrics:
+    resources:
+      requests:
+        cpu: 100m
+        memory: 100Mi
+  initContainers:
+    cpFrrFiles:
+      resources:
+        requests:
+          cpu: 100m
+          memory: 100Mi
+    cpReloader:
+      resources:
+        requests:
+          cpu: 100m
+          memory: 100Mi
+    cpMetrics:
+      resources:
+        requests:
+          cpu: 100m
+          memory: 100Mi
+frr-k8s:
+  frrk8s:
+    resources:
+      requests:
+        cpu: 100m
+        memory: 100Mi
+    frr:
+      resources:
+        requests:
+          cpu: 100m
+          memory: 100Mi
+    reloader:
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
+    frrMetrics:
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
+    frrStatus:
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
+    initContainers:
+      cpFrrFiles:
+        resources:
+          requests:
+            cpu: 100m
+            memory: 100Mi
+      cpReloader:
+        resources:
+          requests:
+            cpu: 100m
+            memory: 100Mi
+      cpMetrics:
+        resources:
+          requests:
+            cpu: 100m
+            memory: 100Mi
+      cpFrrStatus:
+        resources:
+          requests:
+            cpu: 100m
+            memory: 100Mi

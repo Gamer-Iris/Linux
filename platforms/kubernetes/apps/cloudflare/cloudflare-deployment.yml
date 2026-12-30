@@ -1,0 +1,96 @@
+######################################################################################################################################################
+# ファイル   : cloudflare-deployment.yml
+#
+# ----------------------------------------------------------------------------------------------------------------------------------------------------
+# 【修正履歴】
+# V-001      : 2027/01/09                 Gamer-Iris   新規作成
+#
+######################################################################################################################################################
+# Tunnelを公開前の停止状態で配置する。
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cloudflare
+  namespace: cloudflare
+  annotations:
+    argocd.argoproj.io/sync-wave: '10'
+spec:
+  replicas: 0
+  selector:
+    matchLabels:
+      app: cloudflare
+  template:
+    metadata:
+      annotations:
+        cni.projectcalico.org/ipv4pools: '["management-ipv4-ippool"]'
+      labels:
+        app: cloudflare
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: cloudflare
+          image: cloudflare/cloudflared@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4
+          imagePullPolicy: Always
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+              ephemeral-storage: 32Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+              ephemeral-storage: 128Mi
+          args:
+            - tunnel
+            - --no-autoupdate
+            - --metrics
+            - 0.0.0.0:2000
+            - run
+          env:
+            - name: TUNNEL_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: cloudflare-secret
+                  key: CLOUDFLARE_TOKEN
+      initContainers:
+        - name: verify-origin-dns
+          image: alpine/k8s@sha256:b8b23ddaa464e75889d71fcd8581d19bcad4d0b84d42ee7532afe2806031c034
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          command:
+            - /bin/sh
+            - -ec
+            - 'set -eu
+
+              for name in argocd-server.argocd.svc.cluster.local homepage-information.homepage.svc.cluster.local
+              homepage-service.homepage.svc.cluster.local mariadb-phpmyadmin-phpmyadmin-service.mariadb-phpmyadmin.svc.cluster.local
+              minecraft-server1.minecraft.svc.cluster.local minecraft-server2.minecraft.svc.cluster.local
+              monitoring-grafana.monitoring.svc.cluster.local monitoring-kube-prometheus-alertmanager.monitoring.svc.cluster.local
+              monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local navidrome-service.navidrome.svc.cluster.local
+              pve-01.server.com pve-04.server.com pve-05.server.com truenas-401.server.com;
+              do nslookup "$name" >/dev/null 2>&1; done
+
+              '
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+              ephemeral-storage: 64Mi

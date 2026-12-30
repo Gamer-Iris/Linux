@@ -1,0 +1,66 @@
+######################################################################################################################################################
+# ファイル   : minecraft-rcon-cronjobs.yml
+#
+# ----------------------------------------------------------------------------------------------------------------------------------------------------
+# 【修正履歴】
+# V-001      : 2027/01/09                 Gamer-Iris   新規作成
+#
+######################################################################################################################################################
+---
+# Minecraft RCON CronJob 設定
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: minecraft-rcon-bluemap-reload
+  namespace: minecraft
+spec:
+  schedule: "0 6,18 * * *"
+  timeZone: Asia/Tokyo
+  suspend: true
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        metadata:
+          labels:
+            app: minecraft-maintenance
+        spec:
+          automountServiceAccountToken: false
+          securityContext:
+            seccompProfile:
+              type: RuntimeDefault
+          restartPolicy: Never
+          containers:
+            - name: rcon
+              image: itzg/minecraft-server@sha256:4f89881b79a977bd64c1eb1a432bdd709a6218c024c4d89a1c9251018bab948e
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: [ALL]
+              resources:
+                requests:
+                  cpu: 25m
+                  memory: 64Mi
+                limits:
+                  cpu: 200m
+                  memory: 256Mi
+              command:
+                - /bin/sh
+                - -ec
+              args:
+                - |
+                  rcon-cli --host minecraft-server1.minecraft.svc.cluster.local --port 25575 --password "${RCON_PASSWORD_SERVER1}" bluemap reload
+                  rcon-cli --host minecraft-server2.minecraft.svc.cluster.local --port 25575 --password "${RCON_PASSWORD_SERVER2}" bluemap reload
+              env:
+                - name: RCON_PASSWORD_SERVER1
+                  valueFrom:
+                    secretKeyRef:
+                      name: minecraft-secret
+                      key: RCON_PASSWORD_SERVER1
+                - name: RCON_PASSWORD_SERVER2
+                  valueFrom:
+                    secretKeyRef:
+                      name: minecraft-secret
+                      key: RCON_PASSWORD_SERVER2

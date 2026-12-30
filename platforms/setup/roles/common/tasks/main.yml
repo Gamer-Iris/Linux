@@ -1,0 +1,55 @@
+######################################################################################################################################################
+# ファイル   : main.yml
+#
+# ----------------------------------------------------------------------------------------------------------------------------------------------------
+# 【修正履歴】
+# V-001      : 2027/01/09                 Gamer-Iris   新規作成
+#
+######################################################################################################################################################
+# common role task 読み込み
+- name: 物理サーバーの旧cronを先に止めて実行中ジョブを確認する
+  ansible.builtin.command: python3 /var/lib/linux-setup-baseline/runtime.py quiesce-cron
+  when: inventory_hostname in (groups['proxmox'] | default([]))
+  changed_when: false
+- name: 既存Kubernetesの更新ガード
+  ansible.builtin.include_tasks: existing_cluster.yml
+  when: inventory_hostname in (groups['k8s'] | default([]))
+- name: k8s node の対応OSを検証
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['distribution'] == 'Ubuntu'
+      - ansible_facts['distribution_version'] == '24.04'
+      - ansible_facts['architecture'] in ['x86_64', 'amd64', 'aarch64', 'arm64']
+    fail_msg: "k8s node のサポート対象は Ubuntu Server 24.04 LTS、amd64/arm64 です"
+  when: inventory_hostname in (groups['k8s'] | default([]))
+- name: k8s node の資源目安を表示
+  ansible.builtin.debug:
+    msg: >-
+      WARNING: {{ inventory_hostname }} は CPU={{ ansible_facts['processor_vcpus'] | default('?') }},
+      memory={{ ansible_facts['memtotal_mb'] | default('?') }}MB です。
+      この警告はcontrol-planeの最低値（2 vCPU / 4 GiB）のみを基準とします。
+      workerの目安（4 vCPU / 8 GiB、docs/setup.md「検証済み構成と固定ネットワーク」参照）はこの警告では検知されないため、別途確認してください。
+  when:
+    - inventory_hostname in (groups['k8s'] | default([]))
+    - (ansible_facts['processor_vcpus'] | default(0) | int < 2) or (ansible_facts['memtotal_mb'] | default(0) | int < 4096)
+- name: VM の SSH を鍵認証だけに制限
+  ansible.builtin.include_tasks: ssh_hardening.yml
+  when:
+    - inventory_hostname in (groups['k8s'] | default([]))
+    - not ansible_check_mode
+- name: OS 基盤準備（全ノード）
+  ansible.builtin.include_tasks: os_base.yml
+- name: SMBを使う3台のkernelを準備
+  ansible.builtin.include_tasks: ceph_kernel.yml
+  when: inventory_hostname in (groups['k8s'] | default([]))
+- name: SMBのkernelモジュールを確認
+  ansible.builtin.include_tasks: cifs.yml
+  when: inventory_hostname in (groups['k8s'] | default([]))
+- name: k8s パッケージ投入（k8s ノードのみ）
+  ansible.builtin.include_tasks: k8s_packages.yml
+  when:
+    - inventory_hostname in (groups['k8s'] | default([]))
+    - not _common_kubelet_config.stat.exists
+- name: 再起動処理（k8s ノードのみ）
+  ansible.builtin.include_tasks: reboot.yml
+  when: inventory_hostname in (groups['k8s'] | default([]))

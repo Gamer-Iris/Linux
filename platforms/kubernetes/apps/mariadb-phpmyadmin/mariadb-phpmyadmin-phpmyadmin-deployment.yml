@@ -1,0 +1,68 @@
+######################################################################################################################################################
+# ファイル   : mariadb-phpmyadmin-phpmyadmin-deployment.yml
+#
+# ----------------------------------------------------------------------------------------------------------------------------------------------------
+# 【修正履歴】
+# V-001      : 2027/01/09                 Gamer-Iris   新規作成
+#
+######################################################################################################################################################
+# phpMyAdmin Deployment 設定
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mariadb-phpmyadmin-phpmyadmin-deployment
+  namespace: mariadb-phpmyadmin
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: phpmyadmin
+  template:
+    metadata:
+      labels:
+        app: phpmyadmin
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: phpmyadmin
+          image: phpmyadmin@sha256:f56eda31dc741a8e2e785ca74afc825e368f1f6dc4ee2f85e70e69c47de5f0c1
+          imagePullPolicy: Always
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+              add: [CHOWN, DAC_OVERRIDE, KILL, NET_BIND_SERVICE, SETGID, SETUID]
+          ports:
+            - containerPort: 80
+          resources:
+            limits:
+              cpu: "1"
+              memory: 512Mi
+              ephemeral-storage: 1Gi
+            requests:
+              cpu: 50m
+              memory: 128Mi
+          env:
+            - name: PMA_HOST
+              value: mariadb-phpmyadmin-mariadb-service
+            - name: PMA_PORT
+              value: "3306"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mariadb-phpmyadmin-phpmyadmin-service
+  namespace: mariadb-phpmyadmin
+spec:
+  selector:
+    app: phpmyadmin
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 80
+  type: LoadBalancer
+  externalTrafficPolicy: Local
+  loadBalancerIP: "192.168.11.75"

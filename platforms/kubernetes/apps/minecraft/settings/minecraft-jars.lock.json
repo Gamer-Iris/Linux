@@ -1,0 +1,60 @@
+{
+  "paper": {
+    "version": "26.3",
+    "build": 278,
+    "url": "https://fill-data.papermc.io/v1/objects/4f241ca112ac83c862ef6ccb06fa9b6f89a2e65a3ca20d0d3e0ab90815683a80/paper-26.3-278.jar",
+    "sha256": "4f241ca112ac83c862ef6ccb06fa9b6f89a2e65a3ca20d0d3e0ab90815683a80"
+  },
+  "bluemap": {
+    "version": "5.31",
+    "url": "https://github.com/BlueMap-Minecraft/BlueMap/releases/download/v5.31/bluemap-5.31-paper.jar",
+    "sha256": "161b6001aa746a047bc42f4938c7f54d55bec43f380114002a6ce46522e8cc9a"
+  },
+  "luckperms-bukkit": {
+    "version": "5.5.100",
+    "url": "https://download.luckperms.net/1687/bukkit/loader/LuckPerms-Bukkit-5.5.100.jar",
+    "sha256": "8f67736739d472e921e49ae717474f659447a549a3240c2605fe2a0a52f03f45"
+  },
+  "luckperms-bungee": {
+    "version": "5.5.100",
+    "url": "https://download.luckperms.net/1687/bungee/loader/LuckPerms-Bungee-5.5.100.jar",
+    "sha256": "2f505b9e6491b34e8c3927610db5cecc487fd4f1b4c5005daaa2ebfcabfbb486"
+  },
+  "geyser": {
+    "version": "2.13.0",
+    "build": 1358,
+    "url": "https://download.geysermc.org/v2/projects/geyser/versions/2.13.0/builds/1358/downloads/bungeecord",
+    "sha256": "432232537541b02930a23a1448b7ad103c53d1323daee79e340dd5ebb2bfa9ec",
+    "compatible_with_paper_26_3": true,
+    "requires": "ViaVersion on both backends"
+  },
+  "floodgate": {
+    "version": "2.2.5",
+    "build": 143,
+    "url": "https://download.geysermc.org/v2/projects/floodgate/versions/2.2.5/builds/143/downloads/bungee",
+    "sha256": "ed1cb2febf2a00a71a6b6f50648a983a368ca3c41904e5502631a5d9b44fe0be",
+    "compatible_with_paper_26_3": true,
+    "requires": "ViaVersion on both backends"
+  },
+  "bungeecord": {
+    "build": 2121,
+    "url": "https://github.com/SpigotMC/BungeeCord/releases/download/build/b2121/BungeeCord.jar",
+    "sha256": "b522e7375c5d05935aefc1911804ec8f97e3470694e32c0bab8508f007127719"
+  },
+  "viaversion": {
+    "version": "5.13.2",
+    "url": "https://github.com/ViaVersion/ViaVersion/releases/download/5.13.2/ViaVersion-5.13.2.jar",
+    "sha256": "89272f936bc2248a0329a35962f1d8ef56ce0fb4f1bab203ecb6145502f4dc00",
+    "placement": "both Paper backends; required for Geyser 26.4.1 protocol -> Paper 26.3"
+  },
+  "chunky": {
+    "version": "1.5.123",
+    "url": "https://cdn.modrinth.com/data/fALzjamp/versions/OHR5NWjD/Chunky-Paper-1.5.123.jar",
+    "sha256": "3666cb5fe003a977db0d4acc3519584d3a08f3ddb2d0dd9f92e99ca54e58dc3b"
+  },
+  "lunachat": {
+    "version": "3.0.20",
+    "url": "https://cdn.modrinth.com/data/gr738FKw/versions/VnKre5xb/LunaChat.jar",
+    "sha256": "9d93fb68241ade87f37ef0288814bd87208c93618374abd0ac9313a89913cbc4"
+  }
+}

@@ -1,0 +1,32 @@
+######################################################################################################################################################
+# ファイル   : confirmation-production.yml
+#
+# ----------------------------------------------------------------------------------------------------------------------------------------------------
+# 【修正履歴】
+# V-001      : 2027/01/09                 Gamer-Iris   新規作成
+#
+######################################################################################################################################################
+# 配備した環境の確認試験を実行する。
+name: Production confirmation
+on:
+  schedule:
+    - cron: '15,45 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  badge:
+    if: ${{ github.ref == 'refs/heads/main' && fromJSON(vars.LINUX_AUTOMATION || '{}').production }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Install catalog reader
+        run: python3 -m pip install PyYAML==6.0.5
+      - name: Check published CSV for the badge
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUTOMATION_STATE: ${{ vars.LINUX_AUTOMATION }}
+        run: python3 platforms/setup/confirmation/run/confirmation_badge.py

@@ -1,0 +1,168 @@
+######################################################################################################################################################
+# ファイル   : ssh_hardening.yml
+#
+# ----------------------------------------------------------------------------------------------------------------------------------------------------
+# 【修正履歴】
+# V-001      : 2027/01/09                 Gamer-Iris   新規作成
+#
+######################################################################################################################################################
+---
+- name: SSH 堅牢化は VM の非 root 管理ユーザーに限定
+  ansible.builtin.assert:
+    that:
+      - inventory_hostname not in (groups['proxmox'] | default([]))
+      - ansible_facts.virtualization_role | default('') == 'guest'
+      - ansible_user != 'root'
+    fail_msg: "VM の非 root ユーザーだけが対象です。Proxmox 物理ホストには適用しません。"
+
+- name: 設定変更前に新しい鍵認証 SSH 接続を確認
+  ansible.builtin.command:
+    argv:
+      - ssh
+      - -F
+      - /dev/null
+      - -i
+      - "{{ ansible_ssh_private_key_file }}"
+      - -o
+      - IdentitiesOnly=yes
+      - -o
+      - BatchMode=yes
+      - -o
+      - PasswordAuthentication=no
+      - -o
+      - KbdInteractiveAuthentication=no
+      - -o
+      - StrictHostKeyChecking=yes
+      - -o
+      - "UserKnownHostsFile={{ lookup('ansible.builtin.env', 'HOME') }}/.ssh/known_hosts"
+      - -o
+      - GlobalKnownHostsFile=/dev/null
+      - -o
+      - UpdateHostKeys=no
+      - -o
+      - ControlMaster=no
+      - -o
+      - ControlPath=none
+      - -o
+      - ConnectTimeout=10
+      - "{{ ansible_user }}@{{ ansible_host }}"
+      - /usr/bin/true
+  delegate_to: localhost
+  become: false
+  changed_when: false
+
+- name: SSH 接続元を取得
+  ansible.builtin.command: /bin/sh -c 'printf %s "$SSH_CONNECTION"'
+  become: false
+  register: _hardening_connection
+  changed_when: false
+
+- name: 実効値確認用の接続情報を検証
+  ansible.builtin.assert:
+    that:
+      - _hardening_connection.stdout.split() | length == 4
+
+- name: 実効値確認用の接続情報を保持
+  ansible.builtin.set_fact:
+    _ssh_peer: "{{ _hardening_connection.stdout.split()[0] }}"
+    _ssh_local: "{{ _hardening_connection.stdout.split()[2] }}"
+    _ssh_port: "{{ _hardening_connection.stdout.split()[3] }}"
+
+- name: 変更前の sshd 設定を検証
+  ansible.builtin.command: /usr/sbin/sshd -t
+  changed_when: false
+
+- name: sshd drop-in ディレクトリを準備
+  ansible.builtin.file:
+    path: /etc/ssh/sshd_config.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: 既存 hardening 設定を取得
+  ansible.builtin.stat:
+    path: /etc/ssh/sshd_config.d/00-hardening.conf
+  register: _hardening_before
+
+- name: 検証成功時だけ SSH 設定を reload
+  block:
+    - name: VM の SSH 制限を配置
+      ansible.builtin.copy:
+        dest: /etc/ssh/sshd_config.d/00-hardening.conf
+        owner: root
+        group: root
+        mode: "0600"
+        backup: true
+        content: |
+          # Managed for Kubernetes VMs only. Keep console access during rollout.
+          PermitRootLogin no
+          PubkeyAuthentication yes
+          PasswordAuthentication no
+          KbdInteractiveAuthentication no
+          AuthenticationMethods publickey
+          PermitEmptyPasswords no
+          MaxAuthTries 3
+          LoginGraceTime 30
+          X11Forwarding no
+      register: _hardening_write
+
+    - name: 配置後の sshd 設定構文を検証
+      ansible.builtin.command: /usr/sbin/sshd -t
+      changed_when: false
+
+    - name: 管理ユーザーと root の Match 適用後の実効値を取得
+      ansible.builtin.command:
+        argv:
+          - /usr/sbin/sshd
+          - -T
+          - -C
+          - >-
+            user={{ item }},host={{ _ssh_peer }},addr={{ _ssh_peer }},laddr={{ _ssh_local }},lport={{ _ssh_port }}
+      loop: "{{ [ansible_user, 'root'] }}"
+      register: _hardening_effective
+      changed_when: false
+
+    - name: sshd の実効値が公開鍵専用であることを検証
+      ansible.builtin.assert:
+        that:
+          - "'permitrootlogin no' in item.stdout_lines"
+          - "'pubkeyauthentication yes' in item.stdout_lines"
+          - "'passwordauthentication no' in item.stdout_lines"
+          - "'kbdinteractiveauthentication no' in item.stdout_lines"
+          - "'authenticationmethods publickey' in item.stdout_lines"
+        fail_msg: "sshd の Include / Match / 先行設定を確認してください。reload 前に旧設定へ戻します。"
+      loop: "{{ _hardening_effective.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: 既存セッションを維持したまま SSH を reload
+      ansible.builtin.service:
+        name: ssh
+        state: reloaded
+      when: _hardening_write.changed
+  rescue:
+    - name: 既存 hardening 設定を復元
+      ansible.builtin.copy:
+        src: "{{ _hardening_write.backup_file }}"
+        dest: /etc/ssh/sshd_config.d/00-hardening.conf
+        remote_src: true
+        owner: root
+        group: root
+        mode: "0600"
+      when:
+        - _hardening_before.stat.exists
+        - _hardening_write.backup_file is defined
+    - name: 新規作成した不適合設定を除去
+      ansible.builtin.file:
+        path: /etc/ssh/sshd_config.d/00-hardening.conf
+        state: absent
+      when: not _hardening_before.stat.exists
+    - name: SSH 堅牢化を中断
+      ansible.builtin.fail:
+        msg: "旧設定へ戻しました。VM コンソールと保持中の SSH から原因を確認してください。"
+
+- name: reload 後の新しい接続で Ansible 応答を確認
+  ansible.builtin.wait_for_connection:
+    timeout: 30
+    connect_timeout: 5

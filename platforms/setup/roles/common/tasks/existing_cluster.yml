@@ -1,0 +1,49 @@
+######################################################################################################################################################
+# ファイル   : existing_cluster.yml
+#
+# ----------------------------------------------------------------------------------------------------------------------------------------------------
+# 【修正履歴】
+# V-001      : 2027/01/09                 Gamer-Iris   新規作成
+#
+######################################################################################################################################################
+# 参加済みnodeへの再構築や異なる版の投入を防ぐ。
+---
+- name: Kubernetes参加済みか確認
+  ansible.builtin.stat:
+    path: /etc/kubernetes/kubelet.conf
+  register: _common_kubelet_config
+
+- name: 既存clusterの版を読み取る
+  ansible.builtin.command:
+    argv:
+      - kubectl
+      - --kubeconfig=/etc/kubernetes/kubelet.conf
+      - version
+      - --output=json
+  register: _common_cluster_version
+  changed_when: false
+  check_mode: false
+  when: _common_kubelet_config.stat.exists
+
+- name: 稼働kubeletの版を読み取る
+  ansible.builtin.command: kubelet --version
+  register: _common_kubelet_version
+  changed_when: false
+  check_mode: false
+  when: _common_kubelet_config.stat.exists
+
+- name: commonで既存clusterのminorを変更しない
+  ansible.builtin.assert:
+    that:
+      - (_common_cluster_version.stdout | from_json).serverVersion.gitVersion is match('^v' ~ (kubernetes.version_minor | regex_escape) ~ '[.]')
+      - _common_kubelet_version.stdout is search('v' ~ (kubernetes.version_minor | regex_escape) ~ '[.]')
+    fail_msg: >-
+      common/allでは既存Kubernetesの版を変更しません。
+      docs/operations.md「Kubernetesの版更新」に従ってclusterを更新し、
+      settingsのkubernetes.version_minorを稼働版と一致させてください。
+  when: _common_kubelet_config.stat.exists
+
+- name: 既存Kubernetesのパッケージとcontainerd設定を保持
+  ansible.builtin.debug:
+    msg: "参加済みnodeではk8s_packagesを実行しません。Kubernetes更新はdocs/operations.mdの専用手順を使用してください。"
+  when: _common_kubelet_config.stat.exists

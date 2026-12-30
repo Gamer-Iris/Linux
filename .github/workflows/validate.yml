@@ -1,0 +1,370 @@
+######################################################################################################################################################
+# ファイル   : validate.yml
+#
+# ----------------------------------------------------------------------------------------------------------------------------------------------------
+# 【修正履歴】
+# V-001      : 2027/01/09                 Gamer-Iris   新規作成
+#
+######################################################################################################################################################
+# インフラ検証 workflow
+name: Infrastructure Validate
+on:
+  schedule:
+    - cron: '15 0 * * 4'
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+permissions:
+  contents: read
+jobs:
+  check-secrets:
+    name: Secret placeholder check
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Install YAML parser for publication scan
+        run: python3 -m pip install PyYAML==6.0.5
+      - name: Check K8s Secret files have replace-me placeholders
+        run: bash platforms/setup/validate/check_secrets.sh
+  readme-policy:
+    name: README policy
+    runs-on: ubuntu-24.04
+    needs: check-secrets
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Check README safety policy
+        run: bash platforms/setup/validate/validate_readme.sh
+  readme-assets:
+    name: README asset reference check
+    runs-on: ubuntu-24.04
+    needs: check-secrets
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Check README local path references exist
+        run: python3 platforms/setup/validate/validate_readme_assets.py
+  python-validate:
+    name: Python syntax and inventory behavior
+    runs-on: ubuntu-24.04
+    needs: check-secrets
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Install YAML parser for regression tests
+        run: python3 -m pip install PyYAML==6.0.5 Jinja2==3.1.6
+      - name: Require Homepage and POSIX runtime tests
+        run: |
+          command -v node
+          python3 platforms/setup/validate/required_runtime_tests.py
+      - name: Run Python syntax checks
+        run: bash platforms/setup/validate/validate_python.sh
+      - name: Validate synthetic settings through the command entry
+        run: |
+          PYTHONPATH=platforms/setup python3 -c 'import json; from validate.crosscutting.test_validate_settings import valid_settings; print(json.dumps(valid_settings()))' \
+            | python3 platforms/setup/validate/validate_settings.py
+      - name: Inventory fails clearly without settings_secret.yml
+        run: |
+          set +e
+          bash platforms/setup/inventory.sh --list 2>inventory.err
+          rc=$?
+          set -e
+          test "${rc}" -ne 0
+          grep -q "settings_secret.yml が見つかりません" inventory.err
+      - name: Install reviewed yq with SHA-256 verification
+        run: |
+          set -euo pipefail
+          YQ_VERSION="v4.55.1"
+          test -n "${YQ_VERSION}"
+          test "${YQ_VERSION}" != "latest"
+          TMP_DIR="$(mktemp -d)"
+          trap 'rm -rf "${TMP_DIR}"' EXIT
+          curl -fsSL \
+            "https://github.com/mikefarah/yq/releases/download/${YQ_VERSION}/yq_linux_amd64" \
+            -o "${TMP_DIR}/yq_linux_amd64"
+          curl -fsSL \
+            "https://github.com/mikefarah/yq/releases/download/${YQ_VERSION}/checksums" \
+            -o "${TMP_DIR}/checksums"
+          curl -fsSL \
+            "https://github.com/mikefarah/yq/releases/download/${YQ_VERSION}/checksums_hashes_order" \
+            -o "${TMP_DIR}/checksums_hashes_order"
+          SHA256_COLUMN="$(awk '$0 == "SHA-256" { print NR + 1; exit }' \
+            "${TMP_DIR}/checksums_hashes_order")"
+          test "${SHA256_COLUMN}" -gt 1
+          EXPECTED="$(awk -v column="${SHA256_COLUMN}" \
+            '$1 == "yq_linux_amd64" { print $column; exit }' \
+            "${TMP_DIR}/checksums")"
+          ACTUAL="$(sha256sum "${TMP_DIR}/yq_linux_amd64" | awk '{print $1}')"
+          test "${ACTUAL}" = "${EXPECTED}"
+          sudo install -m 0755 "${TMP_DIR}/yq_linux_amd64" /usr/local/bin/yq
+          yq --version
+      - name: Inventory renders from template settings
+        run: |
+          cp platforms/settings/settings_secret_template.yml platforms/settings/settings_secret.yml
+          bash platforms/setup/inventory.sh --list > inventory.json
+          python3 -m json.tool inventory.json >/dev/null
+          grep -q '"control_plane"' inventory.json
+  shell-safety:
+    name: Shell safety policy
+    runs-on: ubuntu-24.04
+    needs: check-secrets
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Check dangerous shell patterns
+        run: bash platforms/setup/validate/validate_shell_safety.sh
+  workflow-structure:
+    name: Workflow structure and actionlint check
+    runs-on: ubuntu-24.04
+    needs: check-secrets
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Validate GitHub Actions workflow structure
+        run: bash platforms/setup/validate/validate_workflow_structure.sh
+      - name: Install actionlint
+        run: go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+      - name: Run actionlint
+        run: |
+          "$(go env GOPATH)/bin/actionlint" .github/workflows/*.yml
+      - name: Install YAML parser for regression tests
+        run: python3 -m pip install PyYAML==6.0.5 Jinja2==3.1.6
+      - name: Run remaining repository policies
+        run: |
+          python3 platforms/setup/validate/validate_capacity.py
+          python3 platforms/setup/validate/validate_comments.py
+          python3 platforms/setup/validate/validate_layout.py
+          python3 platforms/setup/validate/validate_workflow_shell.py
+  yaml-lint:
+    name: YAML lint
+    runs-on: ubuntu-24.04
+    needs:
+      - check-secrets
+      - readme-policy
+      - python-validate
+      - shell-safety
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Install yamllint==1.38.0
+        run: pip install yamllint==1.38.0
+      - name: Run yamllint on all repository YAML inputs
+        run: |
+          yamllint -c .config/yamllint.yml \
+            platforms/kubernetes/ platforms/setup/ platforms/settings/ .github/workflows/
+  kubeconform:
+    name: Kubernetes manifest validation
+    runs-on: ubuntu-24.04
+    needs: yaml-lint
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Install kubeconform
+        run: |
+          set -euo pipefail
+          version="v0.8.0"
+          version="${version##*/}"
+          [[ "${version}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          umask 077
+          review_dir="$(mktemp -d)"
+          trap 'rm -rf "${review_dir}"' EXIT
+          artifact=kubeconform-linux-amd64.tar.gz
+          base="https://github.com/yannh/kubeconform/releases/download/${version}"
+          curl -fsSL "${base}/${artifact}" -o "${review_dir}/${artifact}"
+          curl -fsSL "${base}/CHECKSUMS" -o "${review_dir}/checksums"
+          expected="$(awk -v file="${artifact}" '$2 == file || $2 == "*" file { print $1 }' "${review_dir}/checksums")"
+          [[ "${expected}" =~ ^[0-9a-fA-F]{64}$ ]]
+          actual="$(sha256sum "${review_dir}/${artifact}" | awk '{print $1}')"
+          test "${actual}" = "${expected,,}"
+          tar -xzf "${review_dir}/${artifact}" -C "${review_dir}" kubeconform
+          sudo install -m 0755 "${review_dir}/kubeconform" /usr/local/bin/kubeconform
+          kubeconform -v
+      - name: Use reviewed Kubernetes schema version
+        run: |
+          set -euo pipefail
+          KUBERNETES_VERSION="1.36.8"
+          if ! printf '%s' "${KUBERNETES_VERSION}" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "最新stable Kubernetes versionを解決できません: ${KUBERNETES_VERSION}" >&2
+            exit 1
+          fi
+          echo "KUBERNETES_VERSION=${KUBERNETES_VERSION}" >> "${GITHUB_ENV}"
+          echo "kubeconform schema version: ${KUBERNETES_VERSION}"
+      - name: Run kubeconform on Kubernetes manifests
+        run: |
+          set -euo pipefail
+          python3 platforms/setup/core/manifest_paths.py platforms/kubernetes/apps \
+            | xargs -0 -r kubeconform \
+            --ignore-missing-schemas \
+            --kubernetes-version "${KUBERNETES_VERSION}" \
+            --summary \
+            --output tap
+      - name: Validate manual Minecraft maintenance Pod
+        run: |
+          kubeconform --strict --kubernetes-version "${KUBERNETES_VERSION}" \
+            platforms/setup/tools/minecraft-maintenance-pod.yml
+  k8s-policy:
+    name: Kubernetes policy checks
+    runs-on: ubuntu-24.04
+    needs: yaml-lint
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Install PyYAML==6.0.5
+        run: pip install PyYAML==6.0.5
+      - name: Run Kubernetes policy checks
+        run: python3 platforms/setup/validate/validate_k8s_policy.py
+  ansible-syntax:
+    name: Ansible syntax check
+    runs-on: ubuntu-24.04
+    needs: yaml-lint
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Install ansible==13.8.0
+        run: pip install ansible==13.8.0 ansible-core==2.20.12
+      - name: Verify bundled collections in ansible==13.8.0
+        run: |
+          collection_root=$(python3 platforms/setup/bootstrap/verify_collections.py --path)
+          printf 'ANSIBLE_COLLECTIONS_PATH=%s\n' "$collection_root" >> "$GITHUB_ENV"
+          printf 'ANSIBLE_COLLECTIONS_SCAN_SYS_PATH=false\n' >> "$GITHUB_ENV"
+      - name: Run ansible-playbook syntax-check
+        run: |
+          cat > /tmp/linux-inventory.ini <<'EOF'
+          [control_plane]
+          control-plane-01 ansible_connection=local
+          [workers]
+          worker-01 ansible_connection=local
+          [proxmox]
+          proxmox-01 ansible_connection=local
+          EOF
+          ansible-playbook --syntax-check \
+            -i /tmp/linux-inventory.ini \
+            -e settings_file="${PWD}/platforms/settings/settings_secret_template.yml" \
+            platforms/setup/site.yml
+  shellcheck:
+    name: ShellCheck
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Run ShellCheck on scripts
+        run: |
+          find platforms -name "*.sh" -print0 \
+            | xargs -0 shellcheck --severity=warning --shell=bash
+      - name: Parse every shell script
+        run: |
+          while IFS= read -r -d '' file; do
+            bash -n "$file"
+          done < <(find platforms -name '*.sh' -print0)
+  ansible-lint:
+    name: Ansible lint
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Install ansible-lint==26.11.1
+        run: pip install ansible-lint==26.11.1
+      - name: Run ansible-lint on site.yml
+        run: |
+          ansible-lint platforms/setup/site.yml \
+            --config-file .config/ansible-lint.yml
+  codeql:
+    if: github.event_name != 'push'
+    name: CodeQL review (${{ matrix.language }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [actions, java-kotlin, javascript-typescript, python]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          queries: security-extended
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          upload: never
+          upload-database: false
+          output: ${{ runner.temp }}/analysis
+      - name: Reject high and critical findings
+        if: always()
+        run: python3 platforms/setup/security/codeql_gate.py "$RUNNER_TEMP/analysis"
+  codeql-main:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      security-events: write
+    name: CodeQL (${{ matrix.language }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [actions, java-kotlin, javascript-typescript, python]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          queries: security-extended
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          upload: always
+          upload-database: false
+          output: ${{ runner.temp }}/analysis
+      - name: Reject high and critical findings
+        if: always()
+        run: python3 platforms/setup/security/codeql_gate.py "$RUNNER_TEMP/analysis"
+  pr-gate:
+    name: PR infrastructure
+    if: ${{ always() }}
+    needs:
+      - codeql
+      - codeql-main
+      - check-secrets
+      - readme-policy
+      - readme-assets
+      - python-validate
+      - shell-safety
+      - workflow-structure
+      - yaml-lint
+      - kubeconform
+      - k8s-policy
+      - ansible-syntax
+      - shellcheck
+      - ansible-lint
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require every validation job to succeed
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          jobs = json.loads(os.environ["RESULTS"])
+          inactive = "codeql" if os.environ["GITHUB_EVENT_NAME"] == "push" else "codeql-main"
+          if jobs.pop(inactive)["result"] != "skipped" or any(job["result"] != "success" for job in jobs.values()):
+            raise SystemExit(1)
+          PY

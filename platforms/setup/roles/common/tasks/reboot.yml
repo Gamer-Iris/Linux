@@ -1,0 +1,91 @@
+######################################################################################################################################################
+# ファイル   : reboot.yml
+#
+# ----------------------------------------------------------------------------------------------------------------------------------------------------
+# 【修正履歴】
+# V-001      : 2027/01/09                 Gamer-Iris   新規作成
+#
+######################################################################################################################################################
+# 必要時 reboot 処理
+- name: OS reboot 要求ファイルを確認
+  ansible.builtin.stat:
+    path: /var/run/reboot-required
+  register: _reboot_required_file
+- name: reboot 要否を判定
+  ansible.builtin.set_fact:
+    _common_needs_reboot: "{{ _reboot_required_file.stat.exists | default(false) }}"
+- name: handlers を flush
+  ansible.builtin.meta: flush_handlers
+- name: containerd が起動していることを確認
+  when: not ansible_check_mode
+  ansible.builtin.service:
+    name: containerd
+    state: started
+- name: SSH 接続情報を確認
+  become: false
+  check_mode: false
+  changed_when: false
+  ansible.builtin.command: /bin/sh -c 'printf %s "$SSH_CONNECTION"'
+  register: _common_ssh_connection
+- name: SSH 接続情報を分解
+  ansible.builtin.set_fact:
+    _common_ssh_connection_fields: "{{ (_common_ssh_connection.stdout | default('')).split() }}"
+- name: setup.sh 実行ホスト自身か判定
+  ansible.builtin.set_fact:
+    _common_is_active_controller: >-
+      {{
+        inventory_hostname == groups['control_plane'][0] or
+        (
+          (_common_ssh_connection_fields | length) >= 3 and
+          _common_ssh_connection_fields[0] == _common_ssh_connection_fields[2]
+        )
+      }}
+- name: 自動再開に備えてcontrollerの再起動要求を記録
+  ansible.builtin.copy:
+    content: "reboot-required\n"
+    dest: "{{ lookup('env', 'HOME') }}/.local/state/linux-setup/reboot-requested"
+    mode: "0600"
+  delegate_to: localhost
+  become: false
+  when:
+    - not ansible_check_mode
+    - _common_needs_reboot | default(false)
+    - _common_is_active_controller | default(false)
+    - lookup('env', 'LINUX_SETUP_ORCHESTRATED') == '1'
+- name: reboot 要否をログ出力
+  ansible.builtin.debug:
+    msg: "reboot_required={{ _common_needs_reboot | default(false) }}, active_controller={{ _common_is_active_controller | default(false) }}"
+- name: setup.sh 実行ホスト自身の再起動が必要な場合は停止
+  when:
+    - not ansible_check_mode
+    - _common_needs_reboot | default(false)
+    - _common_is_active_controller | default(false)
+  ansible.builtin.fail:
+    msg: >-
+      controllerの再起動が必要なため、このAnsible実行を停止します。
+      setup.sh allの実行器が再起動と再開を行います。
+      個別モードの場合はsetup.sh allから再開してください。
+- name: OS が要求する場合のみ再起動
+  when:
+    - not ansible_check_mode
+    - _common_needs_reboot | default(false)
+    - not (_common_is_active_controller | default(false))
+  ansible.builtin.reboot:
+    reboot_timeout: "{{ reboot_timeout }}"
+    post_reboot_delay: "{{ post_reboot_delay }}"
+    test_command: kubeadm version
+- name: 再起動後のCIFSを確認
+  ansible.builtin.command: /usr/local/sbin/linux-cifs-support check
+  when: not ansible_check_mode
+  changed_when: false
+- name: 実行中kernelの版を再取得
+  ansible.builtin.command: uname -r
+  register: _ceph_running_kernel
+  changed_when: false
+  when: not ansible_check_mode
+- name: Cephの認証方式に対応するkernelで起動したことを確認
+  ansible.builtin.assert:
+    that:
+      - _ceph_running_kernel.stdout.split('-')[0] is version('7.0', '>=')
+    fail_msg: "指定範囲のkernelで起動していません。Ceph接続とKubernetes構築へ進みません。"
+  when: not ansible_check_mode

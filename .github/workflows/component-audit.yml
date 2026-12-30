@@ -1,0 +1,75 @@
+######################################################################################################################################################
+# ファイル   : component-audit.yml
+#
+# ----------------------------------------------------------------------------------------------------------------------------------------------------
+# 【修正履歴】
+# V-001      : 2027/01/09                 Gamer-Iris   新規作成
+#
+######################################################################################################################################################
+# 公開部品の版と告知を毎日照合する。
+
+name: Daily component audit
+run-name: ${{ fromJSON(vars.LINUX_AUTOMATION || '{}').updates && 'Daily component audit' || 'Preparation deferred' }}
+on:
+  schedule:
+    - cron: '41 15 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: component-audit
+  cancel-in-progress: false
+jobs:
+  audit:
+    if: ${{ github.ref == 'refs/heads/main' && fromJSON(vars.LINUX_AUTOMATION || '{}').updates }}
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 300
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      propose: ${{ steps.notice.outputs.propose }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Inspect public components without credentials
+        run: python3 platforms/setup/security/component_audit.py --output "$RUNNER_TEMP/component-audit"
+      - name: Compare previous scheduled result
+        id: notice
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          LINUX_MONITOR_DISCORD: ${{ secrets.LINUX_MONITOR_DISCORD }}
+        run: python3 platforms/setup/security/component_notice.py --output "$RUNNER_TEMP/component-audit"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: component-audit
+          path: ${{ runner.temp }}/component-audit
+          if-no-files-found: error
+          retention-days: 90
+      - name: Distinguish incomplete checks and retrieval errors
+        run: |
+          python3 - "$RUNNER_TEMP/component-audit/result.json" <<'PY'
+          import json
+          import sys
+          report = json.load(open(sys.argv[1]))
+          if report['errors'] or report['status'] == 'failed':
+            sys.exit('部品情報を取得できませんでした')
+          if report['unverified'] or report['status'] != 'complete':
+            sys.exit('未確認の部品があります。照合結果を確認してください。')
+          PY
+  propose:
+    needs: audit
+    if: ${{ !cancelled() && needs.audit.outputs.propose == 'true' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Request the existing reviewed proposal
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run version-proposal.yml --repo "$GITHUB_REPOSITORY" --ref main -f "audit_run=$GITHUB_RUN_ID"

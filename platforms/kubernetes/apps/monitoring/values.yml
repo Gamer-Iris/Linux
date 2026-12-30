@@ -1,0 +1,201 @@
+######################################################################################################################################################
+# ファイル   : values.yml
+#
+# ----------------------------------------------------------------------------------------------------------------------------------------------------
+# 【修正履歴】
+# V-001      : 2027/01/09                 Gamer-Iris   新規作成
+#
+######################################################################################################################################################
+# 監視 Helm values
+kubeEtcd:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeProxy:
+  enabled: false
+kubeControllerManager:
+  enabled: false
+
+alertmanager:
+  config:
+    global:
+      resolve_timeout: 5m
+    route:
+      receiver: "null"
+      group_by:
+        - alertname
+        - namespace
+        - severity
+      group_wait: 30s
+      group_interval: 5m
+      repeat_interval: 12h
+      routes:
+        - matchers:
+            - alertname = "Watchdog"
+          receiver: "null"
+    inhibit_rules:
+      - source_matchers:
+          - severity = "critical"
+        target_matchers:
+          - severity = "warning"
+        equal:
+          - alertname
+          - namespace
+      - source_matchers:
+          - alertname = "CephHealthError"
+        target_matchers:
+          - alertname = "CephHealthWarn"
+      - source_matchers:
+          - alertname = "PVCUsageCritical"
+          - severity = "critical"
+          - namespace != ""
+          - persistentvolumeclaim != ""
+        target_matchers:
+          - alertname = "PVCUsageWarning"
+          - severity = "warning"
+        equal:
+          - namespace
+          - persistentvolumeclaim
+    receivers:
+      - name: "null"
+  service:
+    port: 9093
+    targetPort: 9093
+    loadBalancerIP: "192.168.11.72"
+    type: LoadBalancer
+    externalTrafficPolicy: Local
+  servicePerReplica:
+    type: LoadBalancer
+    externalTrafficPolicy: Local
+  alertmanagerSpec:
+    resources:
+      requests: {cpu: 100m, memory: 400Mi}
+    alertmanagerConfigMatcherStrategy:
+      type: None
+    storage:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: cephfs-storage-class
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests:
+              storage: 1Gi
+grafana:
+  resources:
+    requests: {cpu: 100m, memory: 512Mi}
+  sidecar:
+    resources:
+      requests: {cpu: 50m, memory: 50Mi}
+  admin:
+    existingSecret: grafana-admin-secret
+    userKey: admin-user
+    passwordKey: admin-password
+  downloadDashboards:
+    resources:
+      requests: {cpu: 100m, memory: 128Mi}
+  imageRenderer:
+    enabled: false
+    image:
+      tag: ""
+      sha: "sha256:e519890474fa5d3f2cf636444b29766d5cae3d3cbad93cba74c0321403d1ec76"
+  deploymentStrategy:
+    type: Recreate
+  persistence:
+    enabled: true
+    type: pvc
+    existingClaim: grafana-pvc
+  initChownData:
+    enabled: false
+  defaultDashboardsTimezone: jst
+  securityContext:
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+  service:
+    type: LoadBalancer
+    externalTrafficPolicy: Local
+    port: 80
+    loadBalancerIP: "192.168.11.73"
+prometheus:
+  thanosService:
+    type: LoadBalancer
+    externalTrafficPolicy: Local
+  service:
+    port: 9090
+    targetPort: 9090
+    loadBalancerIP: "192.168.11.74"
+    type: LoadBalancer
+    externalTrafficPolicy: Local
+  servicePerReplica:
+    type: LoadBalancer
+    externalTrafficPolicy: Local
+  prometheusSpec:
+    resources:
+      requests: {cpu: 250m, memory: 2Gi}
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: cephfs-storage-class
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests:
+              storage: 1Gi
+    securityContext:
+      runAsGroup: 0
+      runAsNonRoot: false
+      runAsUser: 0
+      fsGroup: 0
+    additionalScrapeConfigs:
+      - job_name: argocd-metrics
+        kubernetes_sd_configs:
+          - role: endpoints
+            namespaces:
+              names:
+                - argocd
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_service_name]
+            regex: argocd-metrics
+            action: keep
+          - source_labels: [__meta_kubernetes_endpoint_port_name]
+            regex: http-metrics
+            action: keep
+
+# 無効な補助機能も含め、確認済みチャートの可変の既定値を上書きする。
+crds:
+  upgradeJob:
+    enabled: false
+    image:
+      busybox:
+        tag: "1.38.0"
+        sha: "sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5"
+      kubectl:
+        tag: "v1.36.8"
+        sha: "sha256:77966e0fd3e051675279e947dd669df39ed9875f46ca4a0320a99e0d20c5f7e3"
+prometheus-node-exporter:
+  resources:
+    requests: {cpu: 100m, memory: 30Mi}
+  permissionInitContainer:
+    enabled: false
+    image:
+      registry: docker.io
+      repository: library/busybox
+      tag: "1.38.0"
+      sha: "sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5"
+# チャートの例を基に、Prometheusにはローカルの指標を保存する余裕を持たせる。
+prometheusOperator:
+  disablePprof: true
+  resources:
+    requests: {cpu: 100m, memory: 100Mi}
+  prometheusConfigReloader:
+    resources:
+      requests: {cpu: 200m, memory: 50Mi}
+  admissionWebhooks:
+    deployment:
+      resources:
+        requests: {cpu: 100m, memory: 100Mi}
+    patch:
+      resources:
+        requests: {cpu: 100m, memory: 100Mi}
+kube-state-metrics:
+  resources:
+    requests: {cpu: 10m, memory: 32Mi}

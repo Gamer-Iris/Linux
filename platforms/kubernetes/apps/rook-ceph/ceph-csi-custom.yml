@@ -1,0 +1,83 @@
+######################################################################################################################################################
+# ファイル   : ceph-csi-custom.yml
+#
+# ----------------------------------------------------------------------------------------------------------------------------------------------------
+# 【修正履歴】
+# V-001      : 2027/01/09                 Gamer-Iris   新規作成
+#
+######################################################################################################################################################
+# ceph-csi-operatorのDriverSpecに合わせて資源を指定し、起動後に負荷を測る。
+apiVersion: csi.ceph.io/v1
+kind: OperatorConfig
+metadata:
+  name: ceph-csi-operator-config
+  namespace: rook-ceph
+spec:
+  driverSpecDefaults:
+    nodePlugin:
+      resources:
+        registrar:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        liveness:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        addons:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        logRotator:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        plugin:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+      tolerations:
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+        - key: node-role.kubernetes.io/master
+          operator: Exists
+          effect: NoSchedule
+    controllerPlugin:
+      resources:
+        attacher:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        snapshotter:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        resizer:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        provisioner:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        omapGenerator:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        liveness:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        addons:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        logRotator:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+        plugin:
+          requests:
+            cpu: 50m
+            memory: 128Mi

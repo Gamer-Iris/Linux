@@ -1,0 +1,31 @@
+######################################################################################################################################################
+# ファイル   : ceph_kernel.yml
+#
+# ----------------------------------------------------------------------------------------------------------------------------------------------------
+# 【修正履歴】
+# V-001      : 2027/01/09                 Gamer-Iris   新規作成
+#
+######################################################################################################################################################
+# Cephで使うカーネルの確認と更新
+
+- name: Ubuntu公式更新のkernel候補を取得
+  ansible.builtin.apt:
+    update_cache: true
+  when: not _common_kubelet_config.stat.exists
+- name: HWE kernelの候補版を確認
+  ansible.builtin.shell: "LC_ALL=C apt-cache policy linux-generic-hwe-24.04 | awk '/Candidate:/ {print $2}'"
+  register: _ceph_kernel_candidate
+  changed_when: false
+  when: not _common_kubelet_config.stat.exists
+- name: Cephの新しい認証に対応する候補版だけを許可
+  ansible.builtin.assert:
+    that:
+      - _ceph_kernel_candidate.stdout is match('^[0-9]+[.][0-9]+[.]')
+      - _ceph_kernel_candidate.stdout.split('-')[0] is version('7.0', '>=')
+    fail_msg: "Cephの認証方式に対応する指定範囲のUbuntu公式kernelを取得できません。構築を停止します。"
+  when: not _common_kubelet_config.stat.exists
+- name: 初回構築でUbuntu HWE kernelを導入
+  ansible.builtin.apt:
+    name: "linux-generic-hwe-24.04={{ _ceph_kernel_candidate.stdout | trim }}"
+    state: present
+  when: not _common_kubelet_config.stat.exists

@@ -1,0 +1,21 @@
+/*
+######################################################################################################################################################
+# ファイル   : appearance.css
+#
+# ----------------------------------------------------------------------------------------------------------------------------------------------------
+# 【修正履歴】
+# V-001      : 2027/01/09                 Gamer-Iris   新規作成
+#
+######################################################################################################################################################
+*/
+/* 背景画像の位置と重なり方を指定する。 */
+.homepage-contained {overflow:hidden;isolation:isolate}
+.homepage-background-layer {position:absolute;pointer-events:none;z-index:-1}
+.homepage-fill {inset:-50%;background-position:center;background-size:cover;filter:blur(180px);transform:scale(1.3);opacity:.85}
+.homepage-edge {inset:0;border-image-slice:1 fill;border-image-repeat:stretch}
+.homepage-person {background-size:contain;background-repeat:no-repeat}
+.homepage-shade {inset:0}
+#preview-content {position:relative}
+.homepage-brand h1,.service-group h2,.service-group h3,body>main>h1,#preview-content h2 {font-family:var(--homepage-heading-font,inherit)}
+.digital,.forecast,.weather-current,.weather-details {font-variant-numeric:tabular-nums}
+@media(min-width:1101px) and (max-width:1200px){.homepage-layout .service-group ul{gap:5px!important}.homepage-layout .service .service-name{font-size:10px!important;letter-spacing:-.2px;white-space:normal;overflow-wrap:anywhere}}

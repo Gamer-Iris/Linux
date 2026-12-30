@@ -1,0 +1,32 @@
+######################################################################################################################################################
+# ファイル   : yamllint.yml
+#
+# ----------------------------------------------------------------------------------------------------------------------------------------------------
+# 【修正履歴】
+# V-001      : 2027/01/09                 Gamer-Iris   新規作成
+#
+######################################################################################################################################################
+# YAML lint 設定
+extends: default
+ignore: |
+  platforms/kubernetes/apps/homepage/site/**
+rules:
+  trailing-spaces:
+    level: warning
+  # 生成値やURLは折り返さず、説明文の長さはvalidate_comments.pyで調べる。
+  line-length: disable
+  document-start: disable
+  truthy:
+    allowed-values: ["true", "false", "yes", "no", "on", "off"]
+    check-keys: false
+    level: warning
+  comments:
+    min-spaces-from-content: 1
+  braces:
+    min-spaces-inside: 0
+    max-spaces-inside: 1
+    level: warning
+  empty-lines:
+    max: 2
+    max-start: 0
+    max-end: 0

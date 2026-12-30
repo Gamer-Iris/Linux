@@ -1,0 +1,113 @@
+######################################################################################################################################################
+# ファイル   : public-health.yml
+#
+# ----------------------------------------------------------------------------------------------------------------------------------------------------
+# 【修正履歴】
+# V-001      : 2027/01/09                 Gamer-Iris   新規作成
+#
+######################################################################################################################################################
+# 家の中の機器に依存せず、公開Webの応答を確認する。
+name: Public Web Health
+run-name: ${{ inputs.delivery && format('Monitor delivery {0}', inputs.delivery) || 'Public Web Health' }}
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+    inputs:
+      delivery:
+        description: Notification delivery challenge
+        type: string
+        required: false
+permissions:
+  contents: read
+jobs:
+  check:
+    if: ${{ github.ref == 'refs/heads/main' }}
+    permissions:
+      contents: read
+      actions: read
+    concurrency:
+      group: web-health-${{ inputs.delivery && github.run_id || 'scheduled' }}
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Check public endpoints without logging their addresses
+        id: web
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MONITOR_DELIVERY: ${{ inputs.delivery }}
+          LINUX_PUBLIC_URLS: ${{ secrets.LINUX_PUBLIC_URLS }}
+          LINUX_MONITOR_DISCORD: ${{ secrets.LINUX_MONITOR_DISCORD }}
+        run: python3 platforms/setup/network/external_monitor.py
+      - if: always() && steps.web.outputs.web1 != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: weekly-web1-${{ steps.web.outputs.web1 }}
+          path: ${{ runner.temp }}/weekly-sent
+          retention-days: 30
+          if-no-files-found: error
+      - if: always() && steps.web.outputs.web2 != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: weekly-web2-${{ steps.web.outputs.web2 }}
+          path: ${{ runner.temp }}/weekly-sent
+          retention-days: 30
+          if-no-files-found: error
+      - if: always() && steps.web.outputs.web3 != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: weekly-web3-${{ steps.web.outputs.web3 }}
+          path: ${{ runner.temp }}/weekly-sent
+          retention-days: 30
+          if-no-files-found: error
+      - if: always() && steps.web.outputs.web4 != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: weekly-web4-${{ steps.web.outputs.web4 }}
+          path: ${{ runner.temp }}/weekly-sent
+          retention-days: 30
+          if-no-files-found: error
+  weekly:
+    if: ${{ github.ref == 'refs/heads/main' && !inputs.delivery && fromJSON(vars.LINUX_AUTOMATION || '{}').production }}
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        monitor: [weekly, badge]
+    concurrency:
+      group: ${{ matrix.monitor }}-health
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Install catalog reader
+        run: python3 -m pip install PyYAML==6.0.5
+      - name: Check weekly success time or confirmation badge
+        id: weekly
+        working-directory: platforms/setup
+        env:
+          MONITOR_KIND: ${{ matrix.monitor }}
+          AUTOMATION_STATE: ${{ vars.LINUX_AUTOMATION }}
+          GH_TOKEN: ${{ github.token }}
+          LINUX_MONITOR_DISCORD: ${{ secrets.LINUX_MONITOR_DISCORD }}
+        run: python3 -m network.weekly_monitor
+      - if: steps.weekly.outputs.kind != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: weekly-${{ steps.weekly.outputs.kind }}
+          path: ${{ runner.temp }}/weekly-sent
+          retention-days: 30
+          if-no-files-found: error

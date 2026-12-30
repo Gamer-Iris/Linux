@@ -1,0 +1,154 @@
+######################################################################################################################################################
+# ファイル   : homepage.yml
+#
+# ----------------------------------------------------------------------------------------------------------------------------------------------------
+# 【修正履歴】
+# V-001      : 2027/01/09                 Gamer-Iris   新規作成
+#
+######################################################################################################################################################
+
+# 表示と公開経路は同じ公開名を参照する。変更時は生成資材も更新してPRで検査する。
+title: Gamer-Iris LAB
+subtitle: My Infrastructure & Services
+background: starlit-lake
+font: noto
+timezone: Asia/Tokyo
+refresh_minutes: 30
+news_feed: both
+location:
+  name: 東京
+  latitude: 35.68
+  longitude: 139.76
+listener:
+  address: 192.168.11.76
+  pod_cidr: 10.244.0.0/16
+access_session: 720h
+routes:
+  homepage:
+    hostname: server.gamer-iris.com
+    origin: http://homepage-service.homepage.svc.cluster.local:8082
+    no_tls_verify: false
+  bluemap1:
+    hostname: bluemap1.gamer-iris.com
+    origin: http://minecraft-server1.minecraft.svc.cluster.local:8100
+    no_tls_verify: false
+  bluemap2:
+    hostname: bluemap2.gamer-iris.com
+    origin: http://minecraft-server2.minecraft.svc.cluster.local:8100
+    no_tls_verify: false
+  navidrome:
+    hostname: navidrome.gamer-iris.com
+    origin: http://navidrome-service.navidrome.svc.cluster.local:8082
+    no_tls_verify: false
+  proxmox1:
+    hostname: proxmox1.gamer-iris.com
+    origin: https://pve-01.server.com:8006
+    no_tls_verify: true
+  proxmox2:
+    hostname: proxmox2.gamer-iris.com
+    origin: https://pve-04.server.com:8006
+    no_tls_verify: true
+  proxmox3:
+    hostname: proxmox3.gamer-iris.com
+    origin: https://pve-05.server.com:8006
+    no_tls_verify: true
+  argocd:
+    hostname: argocd.gamer-iris.com
+    origin: https://argocd-server.argocd.svc.cluster.local:443
+    no_tls_verify: true
+  truenas:
+    hostname: truenas.gamer-iris.com
+    origin: http://truenas-401.server.com
+    no_tls_verify: false
+  phpmyadmin:
+    hostname: phpmyadmin.gamer-iris.com
+    origin: http://mariadb-phpmyadmin-phpmyadmin-service.mariadb-phpmyadmin.svc.cluster.local:80
+    no_tls_verify: false
+  grafana:
+    hostname: grafana.gamer-iris.com
+    origin: http://monitoring-grafana.monitoring.svc.cluster.local:80
+    no_tls_verify: false
+  prometheus:
+    hostname: promethous.gamer-iris.com
+    origin: http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090
+    no_tls_verify: false
+  alertmanager:
+    hostname: alertmanager.gamer-iris.com
+    origin: http://monitoring-kube-prometheus-alertmanager.monitoring.svc.cluster.local:9093
+    no_tls_verify: false
+  homepage_settings:
+    hostname: homepage-settings.gamer-iris.com
+    origin: http://homepage-information.homepage.svc.cluster.local:9002
+    no_tls_verify: false
+links:
+  proxmox1:
+    route: proxmox1
+    path: /
+  proxmox2:
+    route: proxmox2
+    path: /
+  proxmox3:
+    route: proxmox3
+    path: /
+  router:
+    url: http://192.168.11.1/
+  truenas:
+    route: truenas
+    path: /
+  argocd:
+    route: argocd
+    path: /
+  cloudflare:
+    url: https://www.cloudflare.com/
+  tailscale:
+    url: https://tailscale.com/
+  grafana1:
+    route: grafana
+    path: /d/efa86fd1d0c121a26444b636a3f509a8
+  grafana2:
+    route: grafana
+    path: /d/058020e04168bfdea0c52269cb699df2
+  grafana3:
+    route: grafana
+    path: /d/919b92a8e8041bd567af9edab12c840c
+  prometheus:
+    route: prometheus
+    path: /
+  minecraft:
+    url: https://www.minecraft.net/
+  papermc:
+    url: https://papermc.io/
+  bluemap1:
+    route: bluemap1
+    path: /
+  bluemap2:
+    route: bluemap2
+    path: /
+  navidrome:
+    route: navidrome
+    path: /
+  youtube:
+    url: https://www.youtube.com/
+  niconico:
+    url: https://www.nicovideo.jp/
+  x:
+    url: https://x.com/
+  phpmyadmin:
+    route: phpmyadmin
+    path: /
+  github:
+    url: https://github.com/
+  google:
+    url: https://www.google.com/
+  yahoo:
+    url: https://www.yahoo.co.jp/
+  amazon:
+    url: https://www.amazon.co.jp/
+  wikipedia:
+    url: https://www.wikipedia.org/
+  distrowatch:
+    url: https://distrowatch.com/
+  chatgpt:
+    url: https://chatgpt.com/
+  claude:
+    url: https://claude.ai/

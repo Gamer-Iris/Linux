@@ -1,0 +1,40 @@
+######################################################################################################################################################
+# ファイル   : bluemap-public.yml
+#
+# ----------------------------------------------------------------------------------------------------------------------------------------------------
+# 【修正履歴】
+# V-001      : 2027/01/09                 Gamer-Iris   新規作成
+#
+######################################################################################################################################################
+# BlueMapの公開経路と配信用の設定
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: bluemap-public
+  namespace: minecraft
+data:
+  nginx.conf: |
+    pid /tmp/nginx.pid;
+    error_log /dev/stderr warn;
+    events { worker_connections 256; }
+    http {
+        access_log off;
+        server_tokens off;
+        proxy_temp_path /tmp/proxy;
+        client_body_temp_path /tmp/client;
+        server {
+            listen 8100;
+            if ($uri ~ "%") { return 400; }
+            location ~* /live/players\.json(?:\.gz)?$ {
+                default_type application/json;
+                add_header Cache-Control "no-store" always;
+                return 200 '{"players":[]}';
+            }
+            location ~* /(live/|assets/playerheads/) { return 403; }
+            location / {
+                proxy_pass http://127.0.0.1:8103/;
+                proxy_set_header Host $host;
+                proxy_buffering off;
+            }
+        }
+    }

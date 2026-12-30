@@ -1,0 +1,96 @@
+######################################################################################################################################################
+# ファイル   : security-review.yml
+#
+# ----------------------------------------------------------------------------------------------------------------------------------------------------
+# 【修正履歴】
+# V-001      : 2027/01/09                 Gamer-Iris   新規作成
+#
+######################################################################################################################################################
+# セキュリティの点検を実行する。
+
+name: Security review
+run-name: >-
+  ${{ (github.event_name == 'workflow_dispatch' || github.event.schedule == '17 * * * *') &&
+  (vars.LINUX_AI_ENABLED == 'true' && 'AI review on' || 'AI review off') || 'Security review' }}
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '45 21 * * *'
+    - cron: '17 * * * *'
+  workflow_run:
+    workflows: [Infrastructure Validate]
+    types: [requested, completed]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+  issues: write
+concurrency:
+  group: security-review-${{ github.event_name == 'workflow_run' && 'labels' || github.event_name == 'push' && github.run_id || 'issues' }}
+  cancel-in-progress: false
+jobs:
+  changes:
+    concurrency:
+      group: ${{ github.event_name == 'push' && github.run_id || 'linux-ai-review' }}
+      cancel-in-progress: false
+    if: >-
+      ${{ github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_run' ||
+      (github.event_name == 'push' && fromJSON(vars.LINUX_AUTOMATION || '{}').updates &&
+      github.event.before != '0000000000000000000000000000000000000000')) }}
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # pushでは更新前の処理を使い、PRの履歴や成果物は実行しない。
+          ref: ${{ github.event_name == 'push' && github.event.before || github.sha }}
+          fetch-depth: ${{ github.event_name == 'workflow_run' && 1 || 0 }}
+          persist-credentials: false
+      - name: Install YAML parser for generated settings
+        if: github.event_name == 'push'
+        run: python3 -I -m pip install PyYAML==6.0.5
+      - name: Inspect changes without notification credentials
+        env:
+          REVIEW_ENABLED: ${{ vars.AI_REVIEW_ENABLED }}
+          AI_ENABLED: ${{ vars.LINUX_AI_ENABLED }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I -B platforms/setup/security/review_queue.py
+  review:
+    concurrency:
+      group: linux-ai-review
+      cancel-in-progress: false
+    if: >-
+      ${{ github.ref == 'refs/heads/main' && github.event_name == 'schedule' &&
+      fromJSON(vars.LINUX_AUTOMATION || '{}').updates }}
+    runs-on: ubuntu-24.04
+    environment: production
+    outputs:
+      audit: ${{ steps.queue.outputs.audit }}
+      receipt: ${{ steps.queue.outputs.receipt }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check public evidence and request review
+        id: queue
+        env:
+          REVIEW_ENABLED: ${{ vars.AI_REVIEW_ENABLED }}
+          LINUX_MONITOR_DISCORD: ${{ secrets.LINUX_MONITOR_DISCORD }}
+          AI_ENABLED: ${{ vars.LINUX_AI_ENABLED }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I -B platforms/setup/security/review_queue.py
+  evidence:
+    name: review-${{ needs.review.outputs.receipt || 'none' }}
+    needs: review
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    steps:
+      - name: audit-${{ needs.review.outputs.audit }}
+        run: echo "Review recorded"
